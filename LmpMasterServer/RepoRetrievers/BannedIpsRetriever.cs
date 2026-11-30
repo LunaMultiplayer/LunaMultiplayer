@@ -1,4 +1,5 @@
-﻿using LmpCommon.Collection;
+﻿using LmpCommon;
+using LmpCommon.Collection;
 using LmpCommon.Time;
 using LmpGlobal;
 using System;
@@ -8,7 +9,7 @@ using System.Net;
 using System.Net.Http;
 using System.Threading.Tasks;
 
-namespace LmpCommon.RepoRetrievers
+namespace LmpMasterServer.RepoRetrievers
 {
     /// <summary>
     /// This class retrieves the banned ips stored in <see cref="RepoConstants.BannedIpListUrl"/>
