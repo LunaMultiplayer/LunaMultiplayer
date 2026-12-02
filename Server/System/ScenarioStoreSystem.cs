@@ -2,6 +2,7 @@
 using LunaConfigNode.CfgNode;
 using Server.Settings.Structures;
 using Server.System.Scenario;
+using Server.Utilities;
 using System.Collections.Concurrent;
 using System.IO;
 using System.Linq;
@@ -31,7 +32,7 @@ namespace Server.System
             if (!CurrentScenarios.TryGetValue(scenarioName, out var scenario))
                 return null;
 
-            return scenario.ToString();
+            return ConfigNodeSerializer.Serialize(scenario);
         }
 
         /// <summary>
@@ -103,7 +104,7 @@ namespace Server.System
                 var scenariosInXml = CurrentScenarios.ToArray();
                 foreach (var scenario in scenariosInXml)
                 {
-                    FileHandler.WriteToFile(Path.Combine(ScenarioSystem.ScenariosPath, $"{scenario.Key}{ScenarioSystem.ScenarioFileFormat}"), scenario.Value.ToString());
+                    FileHandler.WriteToFile(Path.Combine(ScenarioSystem.ScenariosPath, $"{scenario.Key}{ScenarioSystem.ScenarioFileFormat}"), ConfigNodeSerializer.Serialize(scenario.Value));
                 }
             }
         }
