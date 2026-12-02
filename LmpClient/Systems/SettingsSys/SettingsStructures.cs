@@ -30,6 +30,11 @@ namespace LmpClient.Systems.SettingsSys
         public float TimeoutSeconds { get; set; } = 15;
         public ServerFilters ServerFilters { get; set; } = new ServerFilters();
 
+        /// <summary>
+        /// Ids of the servers the user marked as favorite (star column) in the server list
+        /// </summary>
+        public List<long> FavoriteServers { get; set; } = new List<long>();
+
         public string CustomMasterServer { get; set; } = "";
 
         /// <summary>

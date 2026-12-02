@@ -21,6 +21,7 @@ namespace LmpClient.Systems.KerbalSys
         public ConcurrentQueue<ConfigNode> KerbalsToProcess { get; private set; } = new ConcurrentQueue<ConfigNode>();
 
         private bool _pendingGameUpdate;
+        private bool _pendingCrewDialogRefresh;
 
         public bool KerbalSystemReady => Enabled && HighLogic.CurrentGame?.CrewRoster != null;
 
@@ -64,6 +65,7 @@ namespace LmpClient.Systems.KerbalSys
             base.OnEnabled();
             SetupRoutine(new RoutineDefinition(1000, RoutineExecution.Update, RemoveQueuedKerbals));
             SetupRoutine(new RoutineDefinition(1000, RoutineExecution.Update, LoadKerbals));
+            SetupRoutine(new RoutineDefinition(0, RoutineExecution.Update, FlushCrewDialogRefresh));
 
             VesselAssemblyEvent.onVesselValidationBeforAssembly.Add(KerbalEvents.ValidationBeforeAssembly);
             GameEvents.onKerbalLevelUp.Add(KerbalEvents.KerbalLevelUp);
@@ -83,6 +85,7 @@ namespace LmpClient.Systems.KerbalSys
             KerbalsToRemove = new ConcurrentQueue<string>();
             KerbalsToProcess = new ConcurrentQueue<ConfigNode>();
             _pendingGameUpdate = false;
+            _pendingCrewDialogRefresh = false;
             VesselAssemblyEvent.onVesselValidationBeforAssembly.Remove(KerbalEvents.ValidationBeforeAssembly);
             GameEvents.onKerbalStatusChange.Remove(KerbalEvents.StatusChange);
             GameEvents.onKerbalTypeChange.Remove(KerbalEvents.TypeChange);
@@ -106,6 +109,16 @@ namespace LmpClient.Systems.KerbalSys
         public void RequestGameUpdate()
         {
             _pendingGameUpdate = true;
+        }
+
+        /// <summary>
+        /// Schedules a single crew dialog rebuild on the next frame.
+        /// Use this from per-kerbal events: stock fires one status change per kerbal during roster validation,
+        /// and rebuilding the dialog for each one gets slower with every call within the same frame.
+        /// </summary>
+        public void RequestCrewDialogRefresh()
+        {
+            _pendingCrewDialogRefresh = true;
         }
 
         /// <summary>
@@ -183,6 +196,17 @@ namespace LmpClient.Systems.KerbalSys
             }
         }
 
+        /// <summary>
+        /// Performs the crew dialog rebuild requested through <see cref="RequestCrewDialogRefresh"/>, at most once per frame.
+        /// </summary>
+        private void FlushCrewDialogRefresh()
+        {
+            if (!_pendingCrewDialogRefresh) return;
+
+            _pendingCrewDialogRefresh = false;
+            RefreshCrewDialog();
+        }
+
         #endregion
 
         #region Private
@@ -217,7 +241,8 @@ namespace LmpClient.Systems.KerbalSys
         }
 
         /// <summary>
-        /// Call this method to refresh the crews in the vessel spawn, vessel editor and astronaut complex
+        /// Rebuilds the crews in the vessel spawn, vessel editor and astronaut complex immediately.
+        /// Prefer <see cref="RequestCrewDialogRefresh"/> when called from events that can fire repeatedly in one frame.
         /// </summary>
         public void RefreshCrewDialog()
         {
