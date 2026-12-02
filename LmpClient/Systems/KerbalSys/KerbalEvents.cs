@@ -54,7 +54,7 @@ namespace LmpClient.Systems.KerbalSys
 
                 System.SetKerbalStatusWithoutTriggeringEvent(kerbal, newStatus);
                 System.MessageSender.SendKerbal(kerbal);
-                System.RequestCrewDialogRefresh();
+                System.RefreshCrewDialog();
             }
         }
 
@@ -75,7 +75,7 @@ namespace LmpClient.Systems.KerbalSys
 
                 System.SetKerbalTypeWithoutTriggeringEvent(kerbal, newType);
                 System.MessageSender.SendKerbal(kerbal);
-                System.RequestCrewDialogRefresh();
+                System.RefreshCrewDialog();
             }
         }
 
@@ -91,7 +91,7 @@ namespace LmpClient.Systems.KerbalSys
             }
 
             System.MessageSender.SendKerbal(kerbal);
-            System.RequestCrewDialogRefresh();
+            System.RefreshCrewDialog();
         }
 
         /// <summary>
@@ -166,7 +166,7 @@ namespace LmpClient.Systems.KerbalSys
         {
             if (System.AstronautComplex != null)
             {
-                System.RequestCrewDialogRefresh();
+                System.RefreshCrewDialog();
             }
 
             // Defer the ValidateAssignments call so bulk vessel loads (e.g. scene transition with
