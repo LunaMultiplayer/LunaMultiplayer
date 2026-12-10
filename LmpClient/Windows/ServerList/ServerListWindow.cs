@@ -1,6 +1,7 @@
 ﻿using LmpClient.Base;
 using LmpClient.Localization;
 using LmpClient.Network;
+using LmpClient.Systems.SettingsSys;
 using LmpCommon;
 using LmpCommon.Enums;
 using System;
@@ -19,6 +20,7 @@ namespace LmpClient.Windows.ServerList
         /// </summary>
         private static readonly Dictionary<string, Comparison<ServerInfo>> OrderByComparers = new Dictionary<string, Comparison<ServerInfo>>
         {
+            ["Favorite"] = (a, b) => IsFavorite(a).CompareTo(IsFavorite(b)),
             ["Password"] = (a, b) => a.Password.CompareTo(b.Password),
             ["Country"] = (a, b) => string.Compare(a.Country, b.Country, StringComparison.OrdinalIgnoreCase),
             ["Dedicated"] = (a, b) => a.DedicatedServer.CompareTo(b.DedicatedServer),
@@ -33,6 +35,25 @@ namespace LmpClient.Windows.ServerList
             ["ServerName"] = (a, b) => string.Compare(a.ServerName, b.ServerName, StringComparison.OrdinalIgnoreCase),
             ["WebsiteText"] = (a, b) => string.Compare(a.WebsiteText, b.WebsiteText, StringComparison.OrdinalIgnoreCase),
             ["Description"] = (a, b) => string.Compare(a.Description, b.Description, StringComparison.OrdinalIgnoreCase),
+        };
+
+        /// <summary>
+        /// Columns that start in descending order the first time they are clicked, as "more" is usually what
+        /// the user wants to see first (most players, favorites on top...). Every other column starts ascending.
+        /// </summary>
+        private static readonly HashSet<string> DescendingByDefault = new HashSet<string>
+        {
+            "Favorite", "Dedicated", "PlayerCount", "MaxPlayers"
+        };
+
+        /// <summary>
+        /// Columns where some servers have no value yet (ping not received). Those servers are always kept
+        /// at the bottom of the list regardless of the sort direction.
+        /// </summary>
+        private static readonly Dictionary<string, Func<ServerInfo, bool>> MissingValuePredicates = new Dictionary<string, Func<ServerInfo, bool>>
+        {
+            ["Ping"] = s => s.Ping == int.MaxValue,
+            ["Ping6"] = s => s.Ping6 == int.MaxValue,
         };
 
         protected float WindowHeight = Screen.height * 0.95f;
@@ -172,9 +193,31 @@ namespace LmpClient.Windows.ServerList
 
             if (OrderByComparers.TryGetValue(_orderBy, out var comparison))
             {
-                DisplayedServers.Sort(comparison);
-                if (!_ascending)
-                    DisplayedServers.Reverse();
+                MissingValuePredicates.TryGetValue(_orderBy, out var isMissing);
+                var direction = _ascending ? 1 : -1;
+
+                DisplayedServers.Sort((a, b) =>
+                {
+                    if (isMissing != null)
+                    {
+                        var aMissing = isMissing(a);
+                        var bMissing = isMissing(b);
+                        if (aMissing != bMissing)
+                            return aMissing ? 1 : -1;
+                    }
+
+                    var result = comparison(a, b) * direction;
+                    if (result != 0)
+                        return result;
+
+                    //Deterministic tie-breakers so rows with equal values don't jump around between refreshes
+                    result = b.PlayerCount.CompareTo(a.PlayerCount);
+                    if (result != 0)
+                        return result;
+
+                    result = string.Compare(a.ServerName, b.ServerName, StringComparison.OrdinalIgnoreCase);
+                    return result != 0 ? result : a.Id.CompareTo(b.Id);
+                });
             }
         }
 
@@ -184,11 +227,79 @@ namespace LmpClient.Windows.ServerList
         /// </summary>
         public static void MarkDirty() => _forceRebuild = true;
 
+        /// <summary>
+        /// Sorts by the given column. Clicking the column that is already being sorted toggles between
+        /// ascending and descending order.
+        /// </summary>
         private static void SetOrderBy(string orderBy)
         {
-            _orderBy = orderBy;
+            if (_orderBy == orderBy)
+            {
+                _ascending = !_ascending;
+            }
+            else
+            {
+                _orderBy = orderBy;
+                _ascending = !DescendingByDefault.Contains(orderBy);
+            }
             _forceRebuild = true;
         }
+
+        /// <summary>
+        /// Returns the header text with an arrow appended when that column is the active sort column
+        /// </summary>
+        private static string HeaderText(string text, string orderBy)
+        {
+            if (_orderBy != orderBy)
+                return text;
+
+            return $"{text} {(_ascending ? "▲" : "▼")}";
+        }
+
+        /// <summary>
+        /// Returns the header icon with an arrow next to it when that column is the active sort column
+        /// </summary>
+        private static GUIContent HeaderContent(GUIContent icon, string orderBy)
+        {
+            return _orderBy != orderBy ? icon : new GUIContent(_ascending ? "▲" : "▼", icon.image, icon.tooltip);
+        }
+
+        #region Favorites
+
+        private static HashSet<long> _favoriteServers;
+
+        /// <summary>
+        /// Favorite server ids, loaded lazily from the settings file. Kept as a HashSet as it's queried for every row on every frame.
+        /// </summary>
+        private static HashSet<long> FavoriteServers
+        {
+            get
+            {
+                if (_favoriteServers == null)
+                {
+                    _favoriteServers = SettingsSystem.CurrentSettings.FavoriteServers != null
+                        ? new HashSet<long>(SettingsSystem.CurrentSettings.FavoriteServers)
+                        : new HashSet<long>();
+                }
+                return _favoriteServers;
+            }
+        }
+
+        private static bool IsFavorite(ServerInfo server) => FavoriteServers.Contains(server.Id);
+
+        private static void ToggleFavorite(ServerInfo server)
+        {
+            if (!FavoriteServers.Remove(server.Id))
+                FavoriteServers.Add(server.Id);
+
+            SettingsSystem.CurrentSettings.FavoriteServers = new List<long>(FavoriteServers);
+            SettingsSystem.SaveSettings();
+
+            if (_orderBy == "Favorite")
+                _forceRebuild = true;
+        }
+
+        #endregion
 
         private static GUIStyle GetCorrectLabelStyle(ServerInfo server)
         {
