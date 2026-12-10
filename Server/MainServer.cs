@@ -67,7 +67,7 @@ namespace Server
 
             rootCommand.SetAction((parseResult, cancellationToken) =>
             {
-                ServerContext.DataDirectory = parseResult.GetValue(dataDirectoryOption).FullName;
+                ServerContext.SetDataDirectory(parseResult.GetValue(dataDirectoryOption).FullName);
                 return RunServerAsync(cancellationToken);
             });
 
