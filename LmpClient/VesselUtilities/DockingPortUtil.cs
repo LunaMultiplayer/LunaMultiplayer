@@ -59,13 +59,31 @@ namespace LmpClient.VesselUtilities
         /// </summary>
         public static ModuleDockingNode FindPartnerFromPartTree(ModuleDockingNode node)
         {
+            var partner = FindPartnerFromPartTreeRaw(node);
+
+            // Ports without a reference attach node (e.g. Clamp-O-Tron Shielded) can only be
+            // matched by the parent/child walk, which is less precise. Accept such a match only
+            // if the docking UIds confirm it, so we never invent a docking that isn't there.
+            if (partner != null && string.IsNullOrEmpty(node.referenceAttachNode))
+            {
+                var confirmed = (partner.part != null && node.dockedPartUId == partner.part.flightID)
+                                || (node.part != null && partner.dockedPartUId == node.part.flightID);
+                if (!confirmed) return null;
+            }
+
+            return partner;
+        }
+
+        private static ModuleDockingNode FindPartnerFromPartTreeRaw(ModuleDockingNode node)
+        {
             if (node?.part == null) return null;
 
+            // Ports without a reference attach node (e.g. Clamp-O-Tron Shielded, which only
+            // has a bottom node) skip the direct lookup and use the parent/child walk below.
             var referenceNodeName = node.referenceAttachNode;
-            if (string.IsNullOrEmpty(referenceNodeName)) return null;
 
             // Method 1: Direct attach node lookup
-            var attachNode = node.part.FindAttachNode(referenceNodeName);
+            var attachNode = string.IsNullOrEmpty(referenceNodeName) ? null : node.part.FindAttachNode(referenceNodeName);
             if (attachNode?.attachedPart != null)
             {
                 var otherDockingNodes = attachNode.attachedPart.FindModulesImplementing<ModuleDockingNode>();
@@ -394,6 +412,14 @@ namespace LmpClient.VesselUtilities
                 if (IsInDockedState(node))
                 {
                     var dockedPartner = FindPartnerFromPartTree(node);
+                    if (dockedPartner == null && node.dockedPartUId != 0)
+                    {
+                        // Don't treat a real docking as a ghost just because the tree walk
+                        // missed it: accept the dockedPartUId partner if it points back at us.
+                        var byUid = FindPartnerByUId(node.dockedPartUId, vessel);
+                        if (byUid != null && (FindPartnerFromPartTree(byUid) == node || byUid.dockedPartUId == node.part?.flightID))
+                            dockedPartner = byUid;
+                    }
 
                     if (dockedPartner != null)
                     {
