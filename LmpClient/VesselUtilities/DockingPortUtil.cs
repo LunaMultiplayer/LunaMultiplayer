@@ -64,6 +64,12 @@ namespace LmpClient.VesselUtilities
         /// </summary>
         public static ModuleDockingNode FindPartnerFromPartTree(ModuleDockingNode node)
         {
+            var candidate = FindPartnerFromPartTreeOneSided(node);
+            return candidate != null && FindPartnerFromPartTreeOneSided(candidate) == node ? candidate : null;
+        }
+
+        private static ModuleDockingNode FindPartnerFromPartTreeOneSided(ModuleDockingNode node)
+        {
             if (node?.part == null || node.vessel == null) return null;
 
             var linkedNode = node.otherNode;
