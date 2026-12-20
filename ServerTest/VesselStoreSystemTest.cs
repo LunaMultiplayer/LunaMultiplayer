@@ -17,7 +17,7 @@ namespace ServerTest
         public void Setup()
         {
             // Set up a mock universe directory
-            ServerContext.DataDirectory = Path.Combine(Path.GetTempPath(), "LMPTestData_" + Guid.NewGuid());
+            ServerContext.SetDataDirectory(Path.Combine(Path.GetTempPath(), "LMPTestData_" + Guid.NewGuid()));
             if (!Directory.Exists(ServerContext.UniverseDirectory))
                 Directory.CreateDirectory(ServerContext.UniverseDirectory);
             
