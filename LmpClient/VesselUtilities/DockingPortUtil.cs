@@ -48,6 +48,11 @@ namespace LmpClient.VesselUtilities
                     (node.fsm.currentStateName != "PreAttached" && DockedStates.Contains(node.fsm.currentStateName)));
         }
 
+        private static bool IsPreAttached(ModuleDockingNode node)
+        {
+            return node?.state == "PreAttached" || node?.fsm?.currentStateName == "PreAttached";
+        }
+
         /// <summary>
         /// Check if a docking port FSM is in a recoverable transient state
         /// (stuck mid-transition due to timing/proto reload issues).
@@ -245,15 +250,15 @@ namespace LmpClient.VesselUtilities
         /// to the correct docked states. This must be done BEFORE calling StartFSM
         /// because the "Docked (docker)" OnEnter callback accesses otherNode.
         /// </summary>
-        private static void RecoverDockedPair(ModuleDockingNode node, ModuleDockingNode partner,
+        private static bool RecoverDockedPair(ModuleDockingNode node, ModuleDockingNode partner,
             string nodeState, string partnerState, string reason, Vessel vessel)
         {
+            if (!LinkDockedPair(node, partner)) return false;
+
             LunaLog.Log($"[LMP]: Recovering docked pair on {vessel.vesselName}: " +
                 $"{node.part?.partName}({node.part?.flightID}) → '{nodeState}', " +
                 $"{partner.part?.partName}({partner.part?.flightID}) → '{partnerState}' " +
                 $"[{reason}]");
-
-            LinkDockedPair(node, partner);
 
             // Force the FSM states — the docker side first since dockee's OnEnter
             // may reference the docker
@@ -275,16 +280,23 @@ namespace LmpClient.VesselUtilities
                 LunaLog.Log($"[LMP]: Dockee {dockeeNode.part?.partName}({dockeeNode.part?.flightID}) " +
                     $"FSM → '{dockeeNode.fsm.currentStateName}'");
             }
+
+            return true;
         }
 
-        private static void LinkDockedPair(ModuleDockingNode node, ModuleDockingNode partner)
+        private static bool LinkDockedPair(ModuleDockingNode node, ModuleDockingNode partner)
         {
+            if (node?.part == null || node.fsm == null || partner?.part == null || partner.fsm == null ||
+                IsPreAttached(node) || IsPreAttached(partner))
+                return false;
+
             node.otherNode = partner;
             partner.otherNode = node;
             node.dockedPartUId = partner.part.flightID;
             partner.dockedPartUId = node.part.flightID;
             node.dockingNodeModuleIndex = partner.part.Modules.IndexOf(partner);
             partner.dockingNodeModuleIndex = node.part.Modules.IndexOf(node);
+            return true;
         }
 
         /// <summary>
@@ -337,13 +349,14 @@ namespace LmpClient.VesselUtilities
             }
 
             if ((HasDockedPairState(node) || HasDockedPairState(partner)) && node.vessel != null &&
-                partner.fsm.currentStateName != "PreAttached")
+                !IsPreAttached(node) && !IsPreAttached(partner))
             {
                 string nodeState, partnerState;
                 InferDockerDockeeRoles(node, partner, out nodeState, out partnerState);
-                RecoverDockedPair(node, partner, nodeState, partnerState,
-                    $"pre-undock recovery from fsm='{node.fsm.currentStateName}'", node.vessel);
-                if (IsInDockedState(node)) return true;
+                if (RecoverDockedPair(node, partner, nodeState, partnerState,
+                        $"pre-undock recovery from fsm='{node.fsm.currentStateName}'", node.vessel) &&
+                    IsInDockedState(node))
+                    return true;
             }
 
             failureReason =
@@ -367,7 +380,7 @@ namespace LmpClient.VesselUtilities
             LunaLog.Log($"[LMP]: Attempting docking port FSM recovery: '{currentState}' → '{targetState}' " +
                 $"on part {node.part?.partName} (flightID: {node.part?.flightID})");
 
-            LinkDockedPair(node, partner);
+            if (!LinkDockedPair(node, partner)) return false;
 
             node.fsm.StartFSM(targetState);
 
@@ -408,7 +421,7 @@ namespace LmpClient.VesselUtilities
             {
                 if (node?.fsm == null) continue;
 
-                if (node.fsm.currentStateName == "PreAttached")
+                if (IsPreAttached(node))
                     continue;
 
                 // Some broken ports are stuck in a docked FSM state even though
@@ -418,13 +431,9 @@ namespace LmpClient.VesselUtilities
                 {
                     var dockedPartner = FindPartnerFromPartTree(node);
 
-                    if (dockedPartner != null)
+                    if (dockedPartner == null || !LinkDockedPair(node, dockedPartner))
                     {
-                        LinkDockedPair(node, dockedPartner);
-                    }
-                    else
-                    {
-                        LunaLog.LogWarning($"[LMP]: Leaving docked state unchanged without a verified partner on {vessel.vesselName}" +
+                        LunaLog.LogWarning($"[LMP]: Leaving docked state unchanged without a safe verified partner on {vessel.vesselName}" +
                             $" part {node.part?.partName}" +
                             $" (flightID {node.part?.flightID})" +
                             $" fsm='{node.fsm.currentStateName}'" +
@@ -441,7 +450,7 @@ namespace LmpClient.VesselUtilities
                 var partner = FindPartnerFromPartTree(node);
 
                 // If we found a partner, recover both sides together
-                if (partner?.fsm != null && partner.fsm.currentStateName != "PreAttached" &&
+                if (partner?.fsm != null && !IsPreAttached(partner) &&
                     (HasDockedPairState(node) || HasDockedPairState(partner)))
                 {
                     string nodeState, partnerState;
