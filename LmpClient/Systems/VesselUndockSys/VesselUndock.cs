@@ -3,7 +3,6 @@ using LmpClient.Systems.Lock;
 using LmpClient.Systems.VesselPositionSys;
 using LmpClient.VesselUtilities;
 using System;
-using System.Linq;
 
 namespace LmpClient.Systems.VesselUndockSys
 {
@@ -37,33 +36,27 @@ namespace LmpClient.Systems.VesselUndockSys
             {
                 if (protoPart.partRef)
                 {
-                    var dockingNode = protoPart.partRef.FindModulesImplementing<ModuleDockingNode>().FirstOrDefault();
-                    if (dockingNode != null)
-                    {
-                        if (!DockingPortUtil.EnsureRecoverableForUndock(dockingNode,
-                                "VesselUndock.ProcessUndock", out var failureReason))
-                        {
-                            LunaLog.LogWarning($"[LMP]: Skipping remote undock. {failureReason}. " +
-                                $"Part: {protoPart.partRef.partName}, Vessel: {VesselId}, PartFlightId: {PartFlightId}");
-                            return;
-                        }
-                    }
-
                     VesselUndockSystem.Singleton.ManuallyUndockingVesselId = protoPart.partRef.vessel.id;
                     VesselUndockSystem.Singleton.IgnoreEvents = true;
+                    try
+                    {
+                        protoPart.partRef.Undock(DockedInfo);
+                        if (protoPart.partRef.vessel == null || protoPart.partRef.vessel == vessel)
+                        {
+                            LunaLog.LogWarning($"[LMP]: Remote undock did not split vessel {VesselId}, part {PartFlightId}");
+                            return;
+                        }
 
-                    protoPart.partRef.Undock(DockedInfo);
-                    protoPart.partRef.vessel.id = NewVesselId;
-
-                    LockSystem.Singleton.FireVesselLocksEvents(NewVesselId);
-
-                    //Forcefully set the vessel as immortal
-                    protoPart.partRef.vessel.SetImmortal(true);
-
-                    VesselPositionSystem.Singleton.ForceUpdateVesselPosition(NewVesselId);
-
-                    VesselUndockSystem.Singleton.IgnoreEvents = false;
-                    VesselUndockSystem.Singleton.ManuallyUndockingVesselId = Guid.Empty;
+                        protoPart.partRef.vessel.id = NewVesselId;
+                        LockSystem.Singleton.FireVesselLocksEvents(NewVesselId);
+                        protoPart.partRef.vessel.SetImmortal(true);
+                        VesselPositionSystem.Singleton.ForceUpdateVesselPosition(NewVesselId);
+                    }
+                    finally
+                    {
+                        VesselUndockSystem.Singleton.IgnoreEvents = false;
+                        VesselUndockSystem.Singleton.ManuallyUndockingVesselId = Guid.Empty;
+                    }
                 }
             }
         }
