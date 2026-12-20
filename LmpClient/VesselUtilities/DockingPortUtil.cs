@@ -97,6 +97,9 @@ namespace LmpClient.VesselUtilities
                 foreach (var candidate in part.FindModulesImplementing<ModuleDockingNode>())
                 {
                     var reversePart = GetReferenceAttachedPart(candidate);
+                    if ((referencePart != part && IsBottomOrSurfaceAttachedTo(node.part, part)) ||
+                        (reversePart != node.part && IsBottomOrSurfaceAttachedTo(part, node.part)))
+                        continue;
                     if ((reversePart != null && reversePart != node.part) ||
                         (candidate.sameVesselDockJoint != null && candidate.otherNode != node))
                         continue;

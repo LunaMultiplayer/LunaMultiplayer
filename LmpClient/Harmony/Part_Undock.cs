@@ -23,7 +23,7 @@ namespace LmpClient.Harmony
         [HarmonyPostfix]
         private static void PostfixUndock(Part __instance, DockedVesselInfo newVesselInfo, ref Vessel __state)
         {
-            if (__state == null)
+            if (__state == null || __instance.vessel == null || __instance.vessel == __state)
                 return;
 
             PartEvent.onPartUndocked.Fire(__instance, newVesselInfo, __state);
