@@ -53,6 +53,26 @@ namespace LmpClient.VesselUtilities
             return node?.state == "PreAttached" || node?.fsm?.currentStateName == "PreAttached";
         }
 
+        private enum DockingRole
+        {
+            Unknown,
+            Docker,
+            Dockee
+        }
+
+        private static DockingRole GetDockingRole(string state)
+        {
+            if (state == "Docked (docker)" || state == "Docked (same vessel)") return DockingRole.Docker;
+            if (state == "Docked (dockee)") return DockingRole.Dockee;
+            return DockingRole.Unknown;
+        }
+
+        private static DockingRole GetDockingRole(ModuleDockingNode node)
+        {
+            var liveRole = GetDockingRole(node.fsm.currentStateName);
+            return liveRole != DockingRole.Unknown ? liveRole : GetDockingRole(node.state);
+        }
+
         /// <summary>
         /// Check if a docking port FSM is in a recoverable transient state
         /// (stuck mid-transition due to timing/proto reload issues).
@@ -70,7 +90,10 @@ namespace LmpClient.VesselUtilities
         public static ModuleDockingNode FindPartnerFromPartTree(ModuleDockingNode node)
         {
             var candidate = FindPartnerFromPartTreeOneSided(node);
-            return candidate != null && FindPartnerFromPartTreeOneSided(candidate) == node ? candidate : null;
+            return candidate != null && FindPartnerFromPartTreeOneSided(candidate) == node &&
+                     !HasConflictingPartnerMetadata(node, candidate) && !HasConflictingPartnerMetadata(candidate, node)
+                ? candidate
+                : null;
         }
 
         private static ModuleDockingNode FindPartnerFromPartTreeOneSided(ModuleDockingNode node)
@@ -102,18 +125,19 @@ namespace LmpClient.VesselUtilities
                 foreach (var candidate in part.FindModulesImplementing<ModuleDockingNode>())
                 {
                     var reversePart = GetReferenceAttachedPart(candidate);
-                    if ((referencePart != part && IsBottomOrSurfaceAttachedTo(node.part, part)) ||
-                        (reversePart != node.part && IsBottomOrSurfaceAttachedTo(part, node.part)))
+                    // Bottom and surface links normally attach a port to its own craft, not its docking partner.
+                    if (IsStructuralAttachment(node.part, part, referencePart) ||
+                        IsStructuralAttachment(part, node.part, reversePart))
                         continue;
                     if ((reversePart != null && reversePart != node.part) ||
                         (candidate.sameVesselDockJoint != null && candidate.otherNode != node))
                         continue;
-                    if (referencePart == part && reversePart == node.part)
+                    // Require mutual reference nodes, or docking-side attachment backed by an ID or reciprocal live links.
+                    if (AreReferenceNodesMutuallyAttached(node.part, part, referencePart, reversePart))
                         mutual.Add(candidate);
-                    else if ((referencePart == part || reversePart == node.part ||
-                              (part == node.part.parent && !IsBottomOrSurfaceAttachedTo(node.part, part)) ||
-                              (part.parent == node.part && !IsBottomOrSurfaceAttachedTo(part, node.part))) &&
-                             (PointsTo(node, candidate) || PointsTo(candidate, node)))
+                    else if (HasDockSideConnection(node.part, part, referencePart, reversePart) &&
+                             (UidPointsToModule(node, candidate) || UidPointsToModule(candidate, node) ||
+                              HasReciprocalDockedLinks(node, candidate)))
                         identified.Add(candidate);
                 }
             }
@@ -130,13 +154,61 @@ namespace LmpClient.VesselUtilities
                 : null;
         }
 
-        private static bool PointsTo(ModuleDockingNode node, ModuleDockingNode candidate)
+        private static bool AreReferenceNodesMutuallyAttached(Part part, Part candidate,
+            Part referencePart, Part reversePart)
+        {
+            return referencePart == candidate && reversePart == part;
+        }
+
+        private static bool IsStructuralAttachment(Part part, Part other, Part referencePart)
+        {
+            return referencePart != other && IsBottomOrSurfaceAttachedTo(part, other);
+        }
+
+        private static bool HasDockSideConnection(Part part, Part candidate, Part referencePart, Part reversePart)
+        {
+            return referencePart == candidate || reversePart == part ||
+                   (candidate == part.parent && !IsBottomOrSurfaceAttachedTo(part, candidate)) ||
+                   (candidate.parent == part && !IsBottomOrSurfaceAttachedTo(candidate, part));
+        }
+
+        private static bool HasReciprocalDockedLinks(ModuleDockingNode node, ModuleDockingNode candidate)
+        {
+            if (node?.fsm == null || candidate?.fsm == null || IsPreAttached(node) || IsPreAttached(candidate) ||
+                node.otherNode != candidate || candidate.otherNode != node)
+                return false;
+
+            var state = node.fsm.currentStateName;
+            var candidateState = candidate.fsm.currentStateName;
+            return (state == "Docked (docker)" && candidateState == "Docked (dockee)") ||
+                   (state == "Docked (dockee)" && candidateState == "Docked (docker)");
+        }
+
+        private static bool UidPointsToModule(ModuleDockingNode node, ModuleDockingNode candidate)
         {
             if (node?.part == null || candidate?.part == null || node.dockedPartUId == 0 ||
                 node.dockedPartUId != candidate.part.flightID)
                 return false;
             var candidates = candidate.part.FindModulesImplementing<ModuleDockingNode>();
             return candidates.Count == 1 || candidate.part.Modules.IndexOf(candidate) == node.dockingNodeModuleIndex;
+        }
+
+        private static bool HasConflictingPartnerMetadata(ModuleDockingNode node, ModuleDockingNode candidate)
+        {
+            if (node.dockedPartUId == 0) return false;
+            if (node.dockedPartUId != candidate.part.flightID)
+            {
+                if (node.vessel?.parts == null) return true;
+                return node.vessel.parts.Any(part => part != null && part.flightID == node.dockedPartUId);
+            }
+
+            var nodes = candidate.part.FindModulesImplementing<ModuleDockingNode>();
+            var index = node.dockingNodeModuleIndex;
+            if (nodes == null || nodes.Count <= 1 || index < 0 || index >= candidate.part.Modules.Count)
+                return false;
+
+            var recordedNode = candidate.part.Modules[index] as ModuleDockingNode;
+            return recordedNode != null && recordedNode != candidate;
         }
 
         private static bool IsBottomOrSurfaceAttachedTo(Part part, Part other)
@@ -166,7 +238,7 @@ namespace LmpClient.VesselUtilities
                 foreach (var part in sameVesselOnly.parts)
                 {
                     if (part.flightID == dockedPartUId)
-                        return part.FindModulesImplementing<ModuleDockingNode>()?.FirstOrDefault();
+                        return FindOnlyDockingNode(part);
                 }
                 return null;
             }
@@ -178,7 +250,7 @@ namespace LmpClient.VesselUtilities
                 {
                     if (part.flightID == dockedPartUId)
                     {
-                        return part.FindModulesImplementing<ModuleDockingNode>()?.FirstOrDefault();
+                        return FindOnlyDockingNode(part);
                     }
                 }
             }
@@ -186,63 +258,56 @@ namespace LmpClient.VesselUtilities
             return null;
         }
 
+        private static ModuleDockingNode FindOnlyDockingNode(Part part)
+        {
+            var nodes = part.FindModulesImplementing<ModuleDockingNode>();
+            return nodes != null && nodes.Count == 1 ? nodes[0] : null;
+        }
+
         /// <summary>
-        /// Determine docker vs dockee roles for a pair. The child in the part tree
-        /// is typically the dockee.
+        /// Determine docker and dockee roles from live or serialized docking states.
         /// </summary>
-        private static void InferDockerDockeeRoles(ModuleDockingNode node, ModuleDockingNode partner,
+        private static bool TryInferDockingRoles(ModuleDockingNode node, ModuleDockingNode partner,
             out string nodeState, out string partnerState)
         {
-            if (node.state == "Docked (same vessel)" || node.fsm.currentStateName == "Docked (same vessel)")
+            var nodeLiveRole = GetDockingRole(node.fsm.currentStateName);
+            var partnerLiveRole = GetDockingRole(partner.fsm.currentStateName);
+            if (node.state == "Docked (same vessel)" && nodeLiveRole == DockingRole.Unknown &&
+                partnerLiveRole != DockingRole.Docker)
+                return TryGetPairStates(node.state, true, out nodeState, out partnerState);
+            if (partner.state == "Docked (same vessel)" && partnerLiveRole == DockingRole.Unknown &&
+                nodeLiveRole != DockingRole.Docker)
+                return TryGetPairStates(partner.state, false, out nodeState, out partnerState);
+
+            return TryGetPairStates(node.fsm.currentStateName, true, out nodeState, out partnerState) ||
+                   TryGetPairStates(partner.fsm.currentStateName, false, out nodeState, out partnerState) ||
+                   TryGetPairStates(node.state, true, out nodeState, out partnerState) ||
+                   TryGetPairStates(partner.state, false, out nodeState, out partnerState);
+        }
+
+        private static bool TryGetPairStates(string state, bool belongsToNode,
+            out string nodeState, out string partnerState)
+        {
+            string opposite;
+            switch (state)
             {
-                nodeState = "Docked (same vessel)";
-                partnerState = "Docked (dockee)";
-                return;
-            }
-            if (partner.state == "Docked (same vessel)" || partner.fsm.currentStateName == "Docked (same vessel)")
-            {
-                nodeState = "Docked (dockee)";
-                partnerState = "Docked (same vessel)";
-                return;
+                // Stock same-vessel capture uses dockee on the other endpoint.
+                case "Docked (same vessel)":
+                case "Docked (docker)":
+                    opposite = "Docked (dockee)";
+                    break;
+                case "Docked (dockee)":
+                    opposite = "Docked (docker)";
+                    break;
+                default:
+                    nodeState = null;
+                    partnerState = null;
+                    return false;
             }
 
-            // Check serialized state first — it's often still correct even when FSM is wrong
-            if (node.state == "Docked (docker)" || node.state == "Docked (dockee)")
-            {
-                nodeState = node.state;
-                partnerState = (nodeState == "Docked (docker)") ? "Docked (dockee)" : "Docked (docker)";
-                return;
-            }
-            if (partner.state == "Docked (docker)" || partner.state == "Docked (dockee)")
-            {
-                partnerState = partner.state;
-                nodeState = (partnerState == "Docked (docker)") ? "Docked (dockee)" : "Docked (docker)";
-                return;
-            }
-            if (node.fsm.currentStateName == "Docked (docker)" || partner.fsm.currentStateName == "Docked (dockee)")
-            {
-                nodeState = "Docked (docker)";
-                partnerState = "Docked (dockee)";
-                return;
-            }
-            if (node.fsm.currentStateName == "Docked (dockee)" || partner.fsm.currentStateName == "Docked (docker)")
-            {
-                nodeState = "Docked (dockee)";
-                partnerState = "Docked (docker)";
-                return;
-            }
-
-            // Fall back to part tree hierarchy: parent = docker, child = dockee
-            if (node.part?.parent == partner.part)
-            {
-                nodeState = "Docked (dockee)";
-                partnerState = "Docked (docker)";
-            }
-            else
-            {
-                nodeState = "Docked (docker)";
-                partnerState = "Docked (dockee)";
-            }
+            nodeState = belongsToNode ? state : opposite;
+            partnerState = belongsToNode ? opposite : state;
+            return true;
         }
 
         /// <summary>
@@ -287,7 +352,14 @@ namespace LmpClient.VesselUtilities
         private static bool LinkDockedPair(ModuleDockingNode node, ModuleDockingNode partner)
         {
             if (node?.part == null || node.fsm == null || partner?.part == null || partner.fsm == null ||
-                IsPreAttached(node) || IsPreAttached(partner))
+                IsPreAttached(node) || IsPreAttached(partner) ||
+                (node.otherNode != null && node.otherNode != partner) ||
+                (partner.otherNode != null && partner.otherNode != node))
+                return false;
+
+            var nodeRole = GetDockingRole(node);
+            var partnerRole = GetDockingRole(partner);
+            if (nodeRole != DockingRole.Unknown && nodeRole == partnerRole)
                 return false;
 
             node.otherNode = partner;
@@ -320,9 +392,8 @@ namespace LmpClient.VesselUtilities
         }
 
         /// <summary>
-        /// Ensure the docking node is in a state where an undock call is valid.
-        /// If the node is stuck in a recoverable transient state, this method
-        /// attempts to recover it to a docked state before undock proceeds.
+        /// Permit stock preattached decoupling or recover a verified pair when
+        /// at least one endpoint has a docked state.
         /// </summary>
         public static bool EnsureRecoverableForUndock(ModuleDockingNode node, string context, out string failureReason)
         {
@@ -352,8 +423,8 @@ namespace LmpClient.VesselUtilities
                 !IsPreAttached(node) && !IsPreAttached(partner))
             {
                 string nodeState, partnerState;
-                InferDockerDockeeRoles(node, partner, out nodeState, out partnerState);
-                if (RecoverDockedPair(node, partner, nodeState, partnerState,
+                if (TryInferDockingRoles(node, partner, out nodeState, out partnerState) &&
+                    RecoverDockedPair(node, partner, nodeState, partnerState,
                         $"pre-undock recovery from fsm='{node.fsm.currentStateName}'", node.vessel) &&
                     IsInDockedState(node))
                     return true;
@@ -424,9 +495,7 @@ namespace LmpClient.VesselUtilities
                 if (IsPreAttached(node))
                     continue;
 
-                // Some broken ports are stuck in a docked FSM state even though
-                // they have no physical partner (ghost "Undock" button).
-                // Validate docked states before skipping.
+                // Re-link verified pairs; leave unresolved docked states unchanged.
                 if (IsInDockedState(node))
                 {
                     var dockedPartner = FindPartnerFromPartTree(node);
@@ -454,10 +523,10 @@ namespace LmpClient.VesselUtilities
                     (HasDockedPairState(node) || HasDockedPairState(partner)))
                 {
                     string nodeState, partnerState;
-                    InferDockerDockeeRoles(node, partner, out nodeState, out partnerState);
-                    RecoverDockedPair(node, partner, nodeState, partnerState,
-                        $"serialized='{serializedState}' fsm='{fsmState}' dockedUId={node.dockedPartUId}",
-                        vessel);
+                    if (TryInferDockingRoles(node, partner, out nodeState, out partnerState))
+                        RecoverDockedPair(node, partner, nodeState, partnerState,
+                            $"serialized='{serializedState}' fsm='{fsmState}' dockedUId={node.dockedPartUId}",
+                            vessel);
                     continue;
                 }
             }

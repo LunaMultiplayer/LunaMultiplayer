@@ -1,4 +1,5 @@
 ﻿using LmpClient.Base;
+using LmpClient.Harmony;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.ShareScienceSubject;
@@ -143,7 +144,10 @@ namespace LmpClient.Systems.VesselProtoSys
 
             if (!LockSystem.LockQuery.UpdateLockBelongsToPlayer(originalVessel.id, SettingsSystem.CurrentSettings.PlayerName)) return;
 
-            System.MessageSender.SendVesselMessage(part.vessel, reason: "Part decoupled (new vessel)");
+            if (AttachmentDecoupleScope.IsActive)
+                System.DelayedSendVesselMessage(part.vessel.id, 0.5f, reason: "Part decoupled (new vessel)");
+            else
+                System.MessageSender.SendVesselMessage(part.vessel, reason: "Part decoupled (new vessel)");
 
             //As this method can be called several times in a short period (when staging) we delay the sending of the final vessel
             System.DelayedSendVesselMessage(originalVessel.id, 0.5f, reason: "Part decoupled");
