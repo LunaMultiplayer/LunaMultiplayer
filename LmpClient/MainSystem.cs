@@ -311,7 +311,7 @@ namespace LmpClient
         public void HandleException(Exception e, string eventName)
         {
             LunaLog.LogError($"[LMP]: Threw in {eventName} event, exception: {e}");
-            NetworkConnection.Disconnect($"Unhandled error in {eventName} event! exception: {eventName}");
+            NetworkConnection.Disconnect($"Unhandled error in {eventName} event! exception: {e.ToString().Substring(0, 50)}");
             ForceQuit = true;
             NetworkState = ClientState.Disconnected;
         }
