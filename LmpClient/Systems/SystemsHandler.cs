@@ -57,7 +57,7 @@ namespace LmpClient.Systems
                 }
                 catch (Exception e)
                 {
-                    MainSystem.Singleton.HandleException(e, "SystemHandler-FixedUpdate");
+                    MainSystem.Singleton.HandleException(e, $"{_systems[i].SystemName}-FixedUpdate");
                 }
             }
         }
@@ -77,13 +77,13 @@ namespace LmpClient.Systems
                 }
                 catch (Exception e)
                 {
-                    MainSystem.Singleton.HandleException(e, "SystemHandler-Update");
+                    MainSystem.Singleton.HandleException(e, $"{_systems[i].SystemName}-Update");
                 }
             }
         }
 
         /// <summary>
-        /// Call all the updates of the systems
+        /// Call all the late updates of the systems
         /// </summary>
         public static void LateUpdate()
         {
@@ -97,7 +97,7 @@ namespace LmpClient.Systems
                 }
                 catch (Exception e)
                 {
-                    MainSystem.Singleton.HandleException(e, "SystemHandler-Update");
+                    MainSystem.Singleton.HandleException(e, $"{_systems[i].SystemName}-LateUpdate");
                 }
             }
         }
