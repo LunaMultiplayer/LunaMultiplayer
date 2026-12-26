@@ -9,7 +9,7 @@
         LunaMultiplayer-Server-Debug.zip                 (framework-dependent, "any" RID)
         LunaMultiplayer-Server-Release.zip               (framework-dependent, "any" RID)
 
-    The portable "any" Server zip works on Windows and Linux with the .NET 6
+    The portable "any" Server zip works on Windows and Linux with the .NET 10
     runtime installed on the host.
 
     AppVeyor's nightly pipeline (appveyor.yml) produces an even wider set
@@ -109,7 +109,7 @@ function Find-MSBuild {
     }
     $cmd = Get-Command msbuild.exe -ErrorAction SilentlyContinue
     if ($cmd) { return $cmd.Source }
-    throw "MSBuild not found. Install Visual Studio 2022 (or Build Tools) with the .NET desktop workload."
+    throw "MSBuild not found. Install Visual Studio 2026 (or Build Tools) with the .NET desktop workload."
 }
 
 function Find-SevenZip {
@@ -318,7 +318,7 @@ try {
 
             # Framework-dependent Server publish (matches the 0.29.0 stable
             # release's "Server-<cfg>.zip" shape: portable across Windows and
-            # Linux as long as .NET 6 is installed on the host).
+            # Linux as long as .NET 10 is installed on the host).
             Write-Section "Publish Server ($cfg, framework-dependent)"
             $publishOut = Join-Path $stage 'LMPServer'
             Invoke-External $dotnet 'publish' $serverProj `
