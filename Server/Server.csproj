@@ -2,6 +2,8 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
+    <!-- When changing the major version, also update RequiredMajorVersion in
+         Utilities/DotNetRuntimeChecker.cs and REQUIRED_DOTNET_MAJOR in StartLunaServer.bat. -->
     <TargetFramework>net10.0</TargetFramework>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <ApplicationIcon>icon.ico</ApplicationIcon>
@@ -29,7 +31,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Pre-flight launcher that checks for the .NET 6 runtime before handing off to
+    <!-- Pre-flight launcher that checks for the required .NET runtime before handing off to
          Server.exe. Shipped next to the exe so users can double-click it and get a
          blocking error message instead of apphost's window-that-closes-instantly. -->
     <None Update="StartLunaServer.bat">
