@@ -203,37 +203,6 @@ namespace LmpClient.Systems.VesselProtoSys
         }
 
         /// <summary>
-        /// Returns true when <paramref name="vessel"/> has a part-count drift we have not
-        /// already broadcast. Combines two short-circuits:
-        /// 1. <c>parts.Count == protoVessel.protoPartSnapshots.Count</c> means the live
-        ///    Vessel and its stored proto agree -- no drift, nothing to send.
-        /// 2. <c>parts.Count == LastBroadcastDriftPartCount[vesselId]</c> means we already
-        ///    broadcast at this exact part count; the server has the latest data and
-        ///    re-sending would just trigger an identical receiving-side reload storm.
-        /// The cache entry is updated when (and only when) we decide a broadcast is
-        /// warranted, so any subsequent change to <c>parts.Count</c> on the originating
-        /// side immediately re-arms the check.
-        /// </summary>
-        private static bool ShouldBroadcastDriftFor(Vessel vessel)
-        {
-            if (vessel == null || vessel.protoVessel?.protoPartSnapshots == null) return false;
-
-            var liveCount = vessel.parts.Count;
-            var protoCount = vessel.protoVessel.protoPartSnapshots.Count;
-            if (liveCount == protoCount) return false;
-
-            //ConcurrentDictionary even though VesselProtoSystem is single-threaded for
-            //the send path: we also clear entries from RemoveVessel which can be
-            //invoked from message-handling threads. The cost difference vs Dictionary
-            //is irrelevant at 2.5 s tick granularity.
-            if (LastBroadcastDriftPartCount.TryGetValue(vessel.id, out var lastSent) && lastSent == liveCount)
-                return false;
-
-            LastBroadcastDriftPartCount[vessel.id] = liveCount;
-            return true;
-        }
-
-        /// <summary>
         /// Returns true for scenes where peer vessels exist in FlightGlobals strictly as
         /// data carriers (unloaded / packed) and the player cannot see or interact with
         /// them in-world. In those scenes a wire-side structural update can be applied
