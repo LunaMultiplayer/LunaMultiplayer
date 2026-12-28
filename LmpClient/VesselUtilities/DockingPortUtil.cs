@@ -77,6 +77,7 @@ namespace LmpClient.VesselUtilities
         /// Check if a docking port FSM is in a recoverable transient state
         /// (stuck mid-transition due to timing/proto reload issues).
         /// </summary>
+        /// <remarks>Retained for plugin compatibility.</remarks>
         public static bool IsInRecoverableTransientState(ModuleDockingNode node)
         {
             if (node?.fsm == null) return false;
@@ -211,6 +212,56 @@ namespace LmpClient.VesselUtilities
             return recordedNode != null && recordedNode != candidate;
         }
 
+        private static bool HasNoClearPartnerEvidence(ModuleDockingNode node)
+        {
+            if (node?.part == null || node.vessel == null) return false;
+            if (node.otherNode?.part != null && node.otherNode.vessel == node.vessel)
+                return false;
+            if (node.sameVesselDockJoint != null)
+                return false;
+
+            if (node.dockedPartUId != 0)
+            {
+                foreach (var part in node.vessel.parts)
+                {
+                    if (part != null && part.flightID == node.dockedPartUId)
+                        return false;
+                }
+            }
+
+            var adjacentParts = new HashSet<Part>();
+            var referencePart = GetReferenceAttachedPart(node);
+            if (referencePart != null) adjacentParts.Add(referencePart);
+            if (node.part.parent != null) adjacentParts.Add(node.part.parent);
+            foreach (var child in node.part.children)
+                if (child != null) adjacentParts.Add(child);
+
+            foreach (var part in adjacentParts)
+            {
+                if (part?.vessel != node.vessel) continue;
+                if (part.FindModulesImplementing<ModuleDockingNode>()?.Count > 0)
+                    return false;
+            }
+
+            return true;
+        }
+
+        private static void ResetDockingNodeToReady(ModuleDockingNode node, Vessel vessel, string reason)
+        {
+            if (node?.fsm == null) return;
+
+            node.otherNode = null;
+            node.dockedPartUId = 0;
+            var moduleIndex = node.part?.Modules?.IndexOf(node) ?? -1;
+            node.dockingNodeModuleIndex = moduleIndex >= 0 ? moduleIndex : 0;
+            node.state = "Ready";
+            if (node.fsm.currentStateName != "Ready")
+                node.fsm.StartFSM("Ready");
+
+            LunaLog.LogWarning($"[LMP]: Resetting docking node to Ready on {vessel?.vesselName}" +
+                $" part {node.part?.partName} (flightID: {node.part?.flightID}) — {reason}");
+        }
+
         private static bool IsBottomOrSurfaceAttachedTo(Part part, Part other)
         {
             if (part.srfAttachNode != null && part.srfAttachNode.attachedPart == other)
@@ -228,6 +279,7 @@ namespace LmpClient.VesselUtilities
         /// stale cross-vessel references (left over after undock) from causing
         /// false-positive recovery.
         /// </summary>
+        /// <remarks>Retained for plugin compatibility.</remarks>
         public static ModuleDockingNode FindPartnerByUId(uint dockedPartUId, Vessel sameVesselOnly = null)
         {
             if (dockedPartUId == 0) return null;
@@ -327,10 +379,25 @@ namespace LmpClient.VesselUtilities
 
             // Force the FSM states — the docker side first since dockee's OnEnter
             // may reference the docker
-            var dockerNode = (nodeState == "Docked (docker)") ? node : partner;
-            var dockeeNode = (nodeState == "Docked (docker)") ? partner : node;
-            var dockerState = (nodeState == "Docked (docker)") ? nodeState : partnerState;
-            var dockeeState = (nodeState == "Docked (docker)") ? partnerState : nodeState;
+            ModuleDockingNode dockerNode;
+            ModuleDockingNode dockeeNode;
+            string dockerState;
+            string dockeeState;
+
+            if (nodeState == "Docked (same vessel)" || partnerState == "Docked (same vessel)")
+            {
+                dockerNode = nodeState == "Docked (same vessel)" ? node : partner;
+                dockeeNode = dockerNode == node ? partner : node;
+                dockerState = "Docked (same vessel)";
+                dockeeState = "Docked (dockee)";
+            }
+            else
+            {
+                dockerNode = nodeState == "Docked (docker)" ? node : partner;
+                dockeeNode = nodeState == "Docked (docker)" ? partner : node;
+                dockerState = nodeState == "Docked (docker)" ? nodeState : partnerState;
+                dockeeState = nodeState == "Docked (docker)" ? partnerState : nodeState;
+            }
 
             if (!IsInDockedState(dockerNode))
             {
@@ -374,6 +441,7 @@ namespace LmpClient.VesselUtilities
         /// <summary>
         /// Determine the most likely docked state for a port that needs recovery before undocking.
         /// </summary>
+        /// <remarks>Retained for plugin compatibility.</remarks>
         public static string InferDockedStateForUndock(ModuleDockingNode node)
         {
             if (!string.IsNullOrEmpty(node.state) && node.state.StartsWith("Docked"))
@@ -412,6 +480,10 @@ namespace LmpClient.VesselUtilities
                 return false;
             }
 
+            if (IsInDockedState(node) && node.otherNode?.part != null &&
+                node.otherNode.vessel == node.vessel)
+                return true;
+
             var partner = FindPartnerFromPartTree(node);
             if (partner?.fsm == null)
             {
@@ -438,6 +510,7 @@ namespace LmpClient.VesselUtilities
         /// <summary>
         /// Attempt to recover a docking port when its partner is verified.
         /// </summary>
+        /// <remarks>Retained for plugin compatibility.</remarks>
         public static bool TryRecoverToDockedState(ModuleDockingNode node, string targetState)
         {
             if (node?.fsm == null) return false;
@@ -495,26 +568,34 @@ namespace LmpClient.VesselUtilities
                 if (IsPreAttached(node))
                     continue;
 
-                // Re-link verified pairs; leave unresolved docked states unchanged.
+                // Re-link verified pairs. A live reciprocal link is sufficient evidence
+                // even when role metadata is stale or contradictory.
                 if (IsInDockedState(node))
                 {
                     var dockedPartner = FindPartnerFromPartTree(node);
-
-                    if (dockedPartner == null || !LinkDockedPair(node, dockedPartner))
-                    {
+                    if (dockedPartner != null)
+                        LinkDockedPair(node, dockedPartner);
+                    else if (HasNoClearPartnerEvidence(node))
+                        ResetDockingNodeToReady(node, vessel, "docked state has no partner evidence");
+                    else
                         LunaLog.LogWarning($"[LMP]: Leaving docked state unchanged without a safe verified partner on {vessel.vesselName}" +
                             $" part {node.part?.partName}" +
-                            $" (flightID {node.part?.flightID})" +
+                            $" (flightID: {node.part?.flightID})" +
                             $" fsm='{node.fsm.currentStateName}'" +
                             $" serialized='{node.state}'" +
                             $" dockedUId={node.dockedPartUId}");
-                    }
 
                     continue;
                 }
 
                 var fsmState = node.fsm.currentStateName;
                 var serializedState = node.state;
+
+                if (HasNoClearPartnerEvidence(node))
+                {
+                    ResetDockingNodeToReady(node, vessel, $"transient state '{fsmState}' has no partner evidence");
+                    continue;
+                }
 
                 var partner = FindPartnerFromPartTree(node);
 

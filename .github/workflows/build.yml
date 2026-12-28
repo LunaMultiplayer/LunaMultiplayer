@@ -19,6 +19,9 @@ jobs:
           - component: lmpcommon
             project: LmpCommonTest
             test-project: LmpCommonTest
+          - component: lmpclient-docking
+            project: LmpClientTest
+            test-project: LmpClientTest
     steps:
       - name: Checkout
         uses: actions/checkout@v4

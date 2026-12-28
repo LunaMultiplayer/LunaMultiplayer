@@ -63,8 +63,9 @@ namespace LmpClient.Systems.VesselProtoSys
         {
             if (HighLogic.LoadedSceneIsFlight && requestedScene != GameScenes.FLIGHT && !VesselCommon.IsSpectating)
             {
-                //When quitting flight send the vessel one last time
+                //When quitting flight send the active vessel and flush snapshots already queued for split vessels.
                 VesselProtoSystem.Singleton.MessageSender.SendVesselMessage(FlightGlobals.ActiveVessel, reason: "Leaving flight scene");
+                VesselProtoSystem.Singleton.FlushQueuedVesselMessages("Leaving flight scene (queued snapshot)");
             }
         }
 
