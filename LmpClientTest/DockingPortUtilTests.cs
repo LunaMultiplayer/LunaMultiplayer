@@ -262,6 +262,25 @@ namespace LmpClientTest
         }
 
         [TestMethod]
+        public void ReciprocalAcquirePairRecoversToDockedStates()
+        {
+            var vessel = new Vessel();
+            var first = CreatePort(vessel, 1, "top");
+            var second = CreatePort(vessel, 2, "top");
+            first.otherNode = second;
+            second.otherNode = first;
+            first.state = first.fsm.currentStateName = "Acquire (dockee)";
+            second.state = second.fsm.currentStateName = "Acquire";
+
+            DockingPortUtil.FixDockingPortFsmStates(vessel);
+
+            Assert.AreEqual("Docked (dockee)", first.fsm.currentStateName);
+            Assert.AreEqual("Docked (docker)", second.fsm.currentStateName);
+            Assert.AreSame(second, first.otherNode);
+            Assert.AreSame(first, second.otherNode);
+        }
+
+        [TestMethod]
         public void MissingPartnerClearsGhostDockedState()
         {
             var vessel = new Vessel();

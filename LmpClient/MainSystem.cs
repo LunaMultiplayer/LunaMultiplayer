@@ -17,6 +17,7 @@ using LmpClient.Systems.ModApi;
 using LmpClient.Systems.Network;
 using LmpClient.Systems.Scenario;
 using LmpClient.Systems.SettingsSys;
+using LmpClient.Systems.VesselProtoSys;
 using LmpClient.Systems.Warp;
 using LmpClient.Utilities;
 using LmpClient.Windows;
@@ -348,6 +349,8 @@ namespace LmpClient
 
         public void OnExit()
         {
+            // Flush split-vessel snapshots before disconnecting and winding down Unity.
+            VesselProtoSystem.Singleton.FlushQueuedVesselMessages("Leaving flight scene (exit/quit)");
             NetworkConnection.Disconnect("Quit game");
             NetworkState = ClientState.Disconnected;
             LunaLog.ProcessLogMessages();

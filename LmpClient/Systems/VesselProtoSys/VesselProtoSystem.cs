@@ -80,6 +80,7 @@ namespace LmpClient.Systems.VesselProtoSys
 
         protected override void OnDisabled()
         {
+            FlushQueuedVesselMessages("LMP disconnect/system shutdown");
             base.OnDisabled();
 
             GameEvents.onFlightReady.Remove(VesselProtoEvents.FlightReady);

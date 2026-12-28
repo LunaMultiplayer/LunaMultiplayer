@@ -53,6 +53,48 @@ namespace LmpClient.VesselUtilities
             return node?.state == "PreAttached" || node?.fsm?.currentStateName == "PreAttached";
         }
 
+        private static bool IsAcquireState(ModuleDockingNode node)
+        {
+            if (node?.fsm == null) return false;
+            var state = node.fsm.currentStateName;
+            return state == "Acquire" || state == "Acquire (dockee)";
+        }
+
+        private static bool TryRecoverAcquirePair(ModuleDockingNode node, Vessel vessel)
+        {
+            var partner = node?.otherNode;
+            if (partner?.part == null || partner.fsm == null || partner.part == node.part ||
+                partner.vessel != node.vessel || partner.otherNode != node ||
+                !IsAcquireState(node) || !IsAcquireState(partner))
+                return false;
+
+            string nodeState;
+            string partnerState;
+            if (node.sameVesselDockJoint != null)
+            {
+                nodeState = "Docked (same vessel)";
+                partnerState = "Docked (dockee)";
+            }
+            else if (partner.sameVesselDockJoint != null)
+            {
+                nodeState = "Docked (dockee)";
+                partnerState = "Docked (same vessel)";
+            }
+            else if (node.fsm.currentStateName == "Acquire (dockee)" || node.state == "Acquire (dockee)")
+            {
+                nodeState = "Docked (dockee)";
+                partnerState = "Docked (docker)";
+            }
+            else
+            {
+                nodeState = "Docked (docker)";
+                partnerState = "Docked (dockee)";
+            }
+
+            return RecoverDockedPair(node, partner, nodeState, partnerState,
+                "reciprocal Acquire pair", vessel);
+        }
+
         private enum DockingRole
         {
             Unknown,
@@ -590,6 +632,9 @@ namespace LmpClient.VesselUtilities
 
                 var fsmState = node.fsm.currentStateName;
                 var serializedState = node.state;
+
+                if (TryRecoverAcquirePair(node, vessel))
+                    continue;
 
                 if (HasNoClearPartnerEvidence(node))
                 {
