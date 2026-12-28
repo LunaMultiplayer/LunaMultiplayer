@@ -26,16 +26,16 @@ namespace Server.Utilities
         /// <summary>
         /// Friendly name of the required runtime, shown to the user if the check fails.
         /// </summary>
-        private const string RequiredRuntimeName = ".NET 10.0 Runtime";
+        private static readonly string RequiredRuntimeName = $".NET {RequiredMajorVersion}.0 Runtime";
 
         /// <summary>
         /// Official Microsoft download page for the required runtime.
         /// </summary>
-        private const string RuntimeDownloadUrl = "https://dotnet.microsoft.com/en-us/download/dotnet/10.0";
+        private static readonly string RuntimeDownloadUrl = $"https://dotnet.microsoft.com/en-us/download/dotnet/{RequiredMajorVersion}.0";
 
         /// <summary>
         /// Name of the shared framework the base .NET runtime ships under. Needed to tell apart
-        /// a "real" .NET 6 runtime install from one that only has a desktop/ASP.NET variant or
+        /// a "real" install of the required .NET runtime from one that only has a desktop/ASP.NET variant or
         /// just an SDK entry.
         /// </summary>
         private const string BaseRuntimeMoniker = "Microsoft.NETCore.App";
@@ -121,7 +121,7 @@ namespace Server.Utilities
                 Console.Error.WriteLine($" NOTE: A .NET {RequiredMajorVersion} install is present, but the base '{BaseRuntimeMoniker}'");
                 Console.Error.WriteLine(" runtime that LunaServer needs is missing. This typically happens when");
                 Console.Error.WriteLine($" only the .NET {RequiredMajorVersion} SDK listing or a specialized runtime (Desktop /");
-                Console.Error.WriteLine(" ASP.NET Core) got picked up. Install the plain \".NET Runtime\" 6.0.x");
+                Console.Error.WriteLine($" ASP.NET Core) got picked up. Install the plain \".NET Runtime\" {RequiredMajorVersion}.0.x");
                 Console.Error.WriteLine(" from the page above.");
             }
             else if (!hasAnyCorrectNet)
@@ -132,7 +132,7 @@ namespace Server.Utilities
         }
 
         /// <summary>
-        /// True when <paramref name="runtimeLine"/> (e.g. "Microsoft.NETCore.App 6.0.25 [...]")
+        /// True when <paramref name="runtimeLine"/> (e.g. "Microsoft.NETCore.App X.Y.Z [...]")
         /// reports a version whose major equals <paramref name="requiredMajor"/>. The first
         /// space-separated token after the moniker is the version.
         /// </summary>
@@ -176,7 +176,7 @@ namespace Server.Utilities
                 foreach (var rawLine in stdout.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
                 {
                     var line = rawLine.Trim();
-                    // Lines look like: "Microsoft.NETCore.App 6.0.25 [C:\Program Files\dotnet\shared\...]"
+                    // Lines look like: "Microsoft.NETCore.App X.Y.Z [C:\Program Files\dotnet\shared\...]"
                     // Strip the trailing install-path bracket so the diagnostic stays compact.
                     var bracket = line.IndexOf('[');
                     if (bracket > 0) line = line.Substring(0, bracket).TrimEnd();
