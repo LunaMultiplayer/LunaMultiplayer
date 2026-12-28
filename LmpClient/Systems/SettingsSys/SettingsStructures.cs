@@ -30,7 +30,33 @@ namespace LmpClient.Systems.SettingsSys
         public float TimeoutSeconds { get; set; } = 15;
         public ServerFilters ServerFilters { get; set; } = new ServerFilters();
 
+        /// <summary>
+        /// Ids of the servers the user marked as favorite (star column) in the server list
+        /// </summary>
+        public List<long> FavoriteServers { get; set; } = new List<long>();
+
         public string CustomMasterServer { get; set; } = "";
+
+        /// <summary>
+        /// Master switch for the append-only vessel-sync trace at
+        /// <c>{KspPath}/Logs/LMP/VesselSyncLog.txt</c> (see
+        /// <see cref="LmpClient.Diagnostics.VesselSyncDiagnostics"/>). Default on
+        /// because the I/O cost is negligible (one line per wire-side vessel
+        /// event, ~seconds-scale not per-frame) and the trace is the easiest
+        /// way to answer "which vessels did the server send me, which got
+        /// dropped and why, and which am I actually carrying right now" after
+        /// a bug report. Flip to false here if you ever want it gone without
+        /// having to delete the file at session start.
+        /// </summary>
+        public bool VesselSyncDiagnosticsEnabled { get; set; } = true;
+
+        /// <summary>
+        /// Debug switch for the scenario-sync trace at <c>{KspPath}/ScenarioSyncDebug.log</c> (see
+        /// <see cref="LmpClient.Diagnostics.ScenarioSyncDiagnostics"/>). Off by default because
+        /// it dumps the full scenario/assembly inventory on every connect. Turn it on in settings.xml
+        /// when investigating a "Syncing scenarios" hang or scenarios that stop syncing.
+        /// </summary>
+        public bool ScenarioSyncDiagnosticsEnabled { get; set; } = false;
 
         /*
          * You can use this debug switches for testing purposes.

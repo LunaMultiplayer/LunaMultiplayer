@@ -9,7 +9,8 @@ namespace LmpClient.Windows.ServerList
 {
     public partial class ServerListWindow
     {
-        private static readonly float[] HeaderGridSize = new float[15];
+        private static readonly float[] HeaderGridSize = new float[16];
+        private static readonly Color FavoriteStarColor = new Color(1f, 0.85f, 0.1f);
 
         #region Servers grid
 
@@ -51,120 +52,129 @@ namespace LmpClient.Windows.ServerList
             if (GUILayout.Button(_ascending ? "▲" : "▼"))
             {
                 _ascending = !_ascending;
+                _forceRebuild = true;
             }
             if (Event.current.type == EventType.Repaint) HeaderGridSize[0] = GUILayoutUtility.GetLastRect().width;
             GUILayout.EndHorizontal();
 
-            GUILayout.BeginHorizontal(GUILayout.MinWidth(30));
-            if (GUILayout.Button(KeyIcon))
+            GUILayout.BeginHorizontal(GUILayout.MinWidth(25));
+            if (GUILayout.Button(HeaderText("★", "Favorite")))
             {
-                _orderBy = "Password";
+                SetOrderBy("Favorite");
             }
             if (Event.current.type == EventType.Repaint) HeaderGridSize[1] = GUILayoutUtility.GetLastRect().width;
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal(GUILayout.MinWidth(30));
-            if (GUILayout.Button(GlobeIcon))
+            if (GUILayout.Button(HeaderContent(KeyIcon, "Password")))
             {
-                _orderBy = "Country";
+                SetOrderBy("Password");
             }
             if (Event.current.type == EventType.Repaint) HeaderGridSize[2] = GUILayoutUtility.GetLastRect().width;
             GUILayout.EndHorizontal();
 
-            GUILayout.BeginHorizontal(GUILayout.MinWidth(50));
-            if (GUILayout.Button(LocalizationContainer.ServerListWindowText.Dedicated))
+            GUILayout.BeginHorizontal(GUILayout.MinWidth(30));
+            if (GUILayout.Button(HeaderContent(GlobeIcon, "Country")))
             {
-                _orderBy = "Dedicated";
+                SetOrderBy("Country");
             }
             if (Event.current.type == EventType.Repaint) HeaderGridSize[3] = GUILayoutUtility.GetLastRect().width;
             GUILayout.EndHorizontal();
 
-            GUILayout.BeginHorizontal(GUILayout.MinWidth(65));
-            if (GUILayout.Button(LocalizationContainer.ServerListWindowText.Ping))
+            GUILayout.BeginHorizontal(GUILayout.MinWidth(50));
+            if (GUILayout.Button(HeaderText(LocalizationContainer.ServerListWindowText.Dedicated, "Dedicated")))
             {
-                _orderBy = "Ping";
+                SetOrderBy("Dedicated");
             }
             if (Event.current.type == EventType.Repaint) HeaderGridSize[4] = GUILayoutUtility.GetLastRect().width;
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal(GUILayout.MinWidth(65));
-            if (GUILayout.Button(LocalizationContainer.ServerListWindowText.Ping6))
+            if (GUILayout.Button(HeaderText(LocalizationContainer.ServerListWindowText.Ping, "Ping")))
             {
-                _orderBy = "Ping6";
+                SetOrderBy("Ping");
             }
             if (Event.current.type == EventType.Repaint) HeaderGridSize[5] = GUILayoutUtility.GetLastRect().width;
             GUILayout.EndHorizontal();
 
-            GUILayout.BeginHorizontal(GUILayout.MinWidth(50));
-            if (GUILayout.Button(LocalizationContainer.ServerListWindowText.Players))
+            GUILayout.BeginHorizontal(GUILayout.MinWidth(65));
+            if (GUILayout.Button(HeaderText(LocalizationContainer.ServerListWindowText.Ping6, "Ping6")))
             {
-                _orderBy = "PlayerCount";
+                SetOrderBy("Ping6");
             }
             if (Event.current.type == EventType.Repaint) HeaderGridSize[6] = GUILayoutUtility.GetLastRect().width;
             GUILayout.EndHorizontal();
 
-            GUILayout.BeginHorizontal(GUILayout.MinWidth(85));
-            if (GUILayout.Button(LocalizationContainer.ServerListWindowText.MaxPlayers))
+            GUILayout.BeginHorizontal(GUILayout.MinWidth(50));
+            if (GUILayout.Button(HeaderText(LocalizationContainer.ServerListWindowText.Players, "PlayerCount")))
             {
-                _orderBy = "MaxPlayers";
+                SetOrderBy("PlayerCount");
             }
             if (Event.current.type == EventType.Repaint) HeaderGridSize[7] = GUILayoutUtility.GetLastRect().width;
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal(GUILayout.MinWidth(85));
-            if (GUILayout.Button(LocalizationContainer.ServerListWindowText.Mode))
+            if (GUILayout.Button(HeaderText(LocalizationContainer.ServerListWindowText.MaxPlayers, "MaxPlayers")))
             {
-                _orderBy = "GameMode";
+                SetOrderBy("MaxPlayers");
             }
             if (Event.current.type == EventType.Repaint) HeaderGridSize[8] = GUILayoutUtility.GetLastRect().width;
             GUILayout.EndHorizontal();
 
-            GUILayout.BeginHorizontal(GUILayout.MinWidth(75));
-            if (GUILayout.Button(LocalizationContainer.ServerListWindowText.WarpMode))
+            GUILayout.BeginHorizontal(GUILayout.MinWidth(85));
+            if (GUILayout.Button(HeaderText(LocalizationContainer.ServerListWindowText.Mode, "GameMode")))
             {
-                _orderBy = "WarpMode";
+                SetOrderBy("GameMode");
             }
             if (Event.current.type == EventType.Repaint) HeaderGridSize[9] = GUILayoutUtility.GetLastRect().width;
             GUILayout.EndHorizontal();
 
-            GUILayout.BeginHorizontal(GUILayout.MinWidth(50));
-            if (GUILayout.Button(LocalizationContainer.ServerListWindowText.Terrain))
+            GUILayout.BeginHorizontal(GUILayout.MinWidth(75));
+            if (GUILayout.Button(HeaderText(LocalizationContainer.ServerListWindowText.WarpMode, "WarpMode")))
             {
-                _orderBy = "TerrainQuality";
+                SetOrderBy("WarpMode");
             }
             if (Event.current.type == EventType.Repaint) HeaderGridSize[10] = GUILayoutUtility.GetLastRect().width;
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal(GUILayout.MinWidth(50));
-            if (GUILayout.Button(LocalizationContainer.ServerListWindowText.Cheats))
+            if (GUILayout.Button(HeaderText(LocalizationContainer.ServerListWindowText.Terrain, "TerrainQuality")))
             {
-                _orderBy = "Cheats";
+                SetOrderBy("TerrainQuality");
             }
             if (Event.current.type == EventType.Repaint) HeaderGridSize[11] = GUILayoutUtility.GetLastRect().width;
             GUILayout.EndHorizontal();
 
-            GUILayout.BeginHorizontal(GUILayout.MinWidth(220));
-            if (GUILayout.Button(LocalizationContainer.ServerListWindowText.Name))
+            GUILayout.BeginHorizontal(GUILayout.MinWidth(50));
+            if (GUILayout.Button(HeaderText(LocalizationContainer.ServerListWindowText.Cheats, "Cheats")))
             {
-                _orderBy = "ServerName";
+                SetOrderBy("Cheats");
             }
-            if (Event.current.type == EventType.Repaint) HeaderGridSize[12] = GUILayoutUtility.GetLastRect().width > 220 ? GUILayoutUtility.GetLastRect().width : 220;
+            if (Event.current.type == EventType.Repaint) HeaderGridSize[12] = GUILayoutUtility.GetLastRect().width;
+            GUILayout.EndHorizontal();
+
+            GUILayout.BeginHorizontal(GUILayout.MinWidth(220));
+            if (GUILayout.Button(HeaderText(LocalizationContainer.ServerListWindowText.Name, "ServerName")))
+            {
+                SetOrderBy("ServerName");
+            }
+            if (Event.current.type == EventType.Repaint) HeaderGridSize[13] = GUILayoutUtility.GetLastRect().width > 220 ? GUILayoutUtility.GetLastRect().width : 220;
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal(GUILayout.MinWidth(150));
-            if (GUILayout.Button(LocalizationContainer.ServerListWindowText.Website))
+            if (GUILayout.Button(HeaderText(LocalizationContainer.ServerListWindowText.Website, "WebsiteText")))
             {
-                _orderBy = "WebsiteText";
+                SetOrderBy("WebsiteText");
             }
-            if (Event.current.type == EventType.Repaint) HeaderGridSize[13] = GUILayoutUtility.GetLastRect().width;
+            if (Event.current.type == EventType.Repaint) HeaderGridSize[14] = GUILayoutUtility.GetLastRect().width;
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal(GUILayout.MinWidth(600));
-            if (GUILayout.Button(LocalizationContainer.ServerListWindowText.Description))
+            if (GUILayout.Button(HeaderText(LocalizationContainer.ServerListWindowText.Description, "Description")))
             {
-                _orderBy = "Description";
+                SetOrderBy("Description");
             }
-            if (Event.current.type == EventType.Repaint) HeaderGridSize[14] = GUILayoutUtility.GetLastRect().width > 600 ? GUILayoutUtility.GetLastRect().width : 600;
+            if (Event.current.type == EventType.Repaint) HeaderGridSize[15] = GUILayoutUtility.GetLastRect().width > 600 ? GUILayoutUtility.GetLastRect().width : 600;
             GUILayout.EndHorizontal();
 
             GUILayout.EndHorizontal();
@@ -222,72 +232,92 @@ namespace LmpClient.Windows.ServerList
 
             GUILayout.EndHorizontal();
 
-            GUILayout.BeginHorizontal(GUILayout.MinWidth(HeaderGridSize[1]));
-            if (currentEntry.Password)
-                GUILayout.Label(KeyIcon, GetCorrectLabelStyle(currentEntry), GUILayout.MinWidth(HeaderGridSize[1]));
-            else
-                GUILayout.Label("", GetCorrectLabelStyle(currentEntry), GUILayout.MinWidth(HeaderGridSize[1]));
-            GUILayout.EndHorizontal();
+            DrawFavoriteToggle(currentEntry);
 
             GUILayout.BeginHorizontal(GUILayout.MinWidth(HeaderGridSize[2]));
-            GUILayout.Label(new GUIContent($"{currentEntry.Country}"), GetCorrectLabelStyle(currentEntry), GUILayout.MinWidth(HeaderGridSize[2]));
+            if (currentEntry.Password)
+                GUILayout.Label(KeyIcon, GetCorrectLabelStyle(currentEntry), GUILayout.MinWidth(HeaderGridSize[2]));
+            else
+                GUILayout.Label("", GetCorrectLabelStyle(currentEntry), GUILayout.MinWidth(HeaderGridSize[2]));
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal(GUILayout.MinWidth(HeaderGridSize[3]));
-            GUILayout.Label(new GUIContent($"{currentEntry.DedicatedServer}"), GetCorrectLabelStyle(currentEntry), GUILayout.MinWidth(HeaderGridSize[3]));
+            GUILayout.Label(new GUIContent($"{currentEntry.Country}"), GetCorrectLabelStyle(currentEntry), GUILayout.MinWidth(HeaderGridSize[3]));
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal(GUILayout.MinWidth(HeaderGridSize[4]));
-            GUILayout.Label(new GUIContent($"{currentEntry.DisplayedPing}"), GetCorrectLabelStyle(currentEntry), GUILayout.MinWidth(HeaderGridSize[4]));
+            GUILayout.Label(new GUIContent($"{currentEntry.DedicatedServer}"), GetCorrectLabelStyle(currentEntry), GUILayout.MinWidth(HeaderGridSize[4]));
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal(GUILayout.MinWidth(HeaderGridSize[5]));
-            GUILayout.Label(new GUIContent($"{currentEntry.DisplayedPing6}"), GetCorrectLabelStyle(currentEntry), GUILayout.MinWidth(HeaderGridSize[5]));
+            GUILayout.Label(new GUIContent($"{currentEntry.DisplayedPing}"), GetCorrectLabelStyle(currentEntry), GUILayout.MinWidth(HeaderGridSize[5]));
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal(GUILayout.MinWidth(HeaderGridSize[6]));
-            GUILayout.Label(new GUIContent($"{currentEntry.PlayerCount}"), GetCorrectLabelStyle(currentEntry), GUILayout.MinWidth(HeaderGridSize[6]));
+            GUILayout.Label(new GUIContent($"{currentEntry.DisplayedPing6}"), GetCorrectLabelStyle(currentEntry), GUILayout.MinWidth(HeaderGridSize[6]));
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal(GUILayout.MinWidth(HeaderGridSize[7]));
-            GUILayout.Label(new GUIContent($"{currentEntry.MaxPlayers}"), GetCorrectLabelStyle(currentEntry), GUILayout.MinWidth(HeaderGridSize[7]));
+            GUILayout.Label(new GUIContent($"{currentEntry.PlayerCount}"), GetCorrectLabelStyle(currentEntry), GUILayout.MinWidth(HeaderGridSize[7]));
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal(GUILayout.MinWidth(HeaderGridSize[8]));
-            GUILayout.Label(new GUIContent($"{(GameMode)currentEntry.GameMode}"), GetCorrectLabelStyle(currentEntry), GUILayout.MinWidth(HeaderGridSize[8]));
+            GUILayout.Label(new GUIContent($"{currentEntry.MaxPlayers}"), GetCorrectLabelStyle(currentEntry), GUILayout.MinWidth(HeaderGridSize[8]));
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal(GUILayout.MinWidth(HeaderGridSize[9]));
-            GUILayout.Label(new GUIContent($"{(WarpMode)currentEntry.WarpMode}"), GetCorrectLabelStyle(currentEntry), GUILayout.MinWidth(HeaderGridSize[9]));
+            GUILayout.Label(new GUIContent($"{(GameMode)currentEntry.GameMode}"), GetCorrectLabelStyle(currentEntry), GUILayout.MinWidth(HeaderGridSize[9]));
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal(GUILayout.MinWidth(HeaderGridSize[10]));
-            GUILayout.Label(new GUIContent($"{(TerrainQuality)currentEntry.TerrainQuality}"), GetCorrectLabelStyle(currentEntry), GUILayout.MinWidth(HeaderGridSize[10]));
+            GUILayout.Label(new GUIContent($"{(WarpMode)currentEntry.WarpMode}"), GetCorrectLabelStyle(currentEntry), GUILayout.MinWidth(HeaderGridSize[10]));
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal(GUILayout.MinWidth(HeaderGridSize[11]));
-            GUILayout.Label(new GUIContent($"{currentEntry.Cheats}"), GetCorrectLabelStyle(currentEntry), GUILayout.MinWidth(HeaderGridSize[11]));
+            GUILayout.Label(new GUIContent($"{(TerrainQuality)currentEntry.TerrainQuality}"), GetCorrectLabelStyle(currentEntry), GUILayout.MinWidth(HeaderGridSize[11]));
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal(GUILayout.MinWidth(HeaderGridSize[12]));
-            GUILayout.Label(new GUIContent($"{currentEntry.ServerName}"), GetCorrectLabelStyle(currentEntry), GUILayout.MinWidth(HeaderGridSize[12]));
+            GUILayout.Label(new GUIContent($"{currentEntry.Cheats}"), GetCorrectLabelStyle(currentEntry), GUILayout.MinWidth(HeaderGridSize[12]));
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal(GUILayout.MinWidth(HeaderGridSize[13]));
+            GUILayout.Label(new GUIContent($"{currentEntry.ServerName}"), GetCorrectLabelStyle(currentEntry), GUILayout.MinWidth(HeaderGridSize[13]));
+            GUILayout.EndHorizontal();
+
+            GUILayout.BeginHorizontal(GUILayout.MinWidth(HeaderGridSize[14]));
             if (!string.IsNullOrEmpty(currentEntry.Website))
             {
-                if (GUILayout.Button(new GUIContent(currentEntry.WebsiteText), GetCorrectHyperlinkLabelStyle(currentEntry), GUILayout.MinWidth(HeaderGridSize[13])))
+                if (GUILayout.Button(new GUIContent(currentEntry.WebsiteText), GetCorrectHyperlinkLabelStyle(currentEntry), GUILayout.MinWidth(HeaderGridSize[14])))
                 {
                     Application.OpenURL(currentEntry.Website);
                 }
             }
             GUILayout.EndHorizontal();
 
-            GUILayout.BeginHorizontal(GUILayout.MinWidth(HeaderGridSize[14]));
-            GUILayout.Label(new GUIContent($"{currentEntry.Description}"), GetCorrectLabelStyle(currentEntry), GUILayout.MinWidth(HeaderGridSize[14]));
+            GUILayout.BeginHorizontal(GUILayout.MinWidth(HeaderGridSize[15]));
+            GUILayout.Label(new GUIContent($"{currentEntry.Description}"), GetCorrectLabelStyle(currentEntry), GUILayout.MinWidth(HeaderGridSize[15]));
             GUILayout.EndHorizontal();
 
             ColorEffect.StopPaintingServer();
+        }
+
+        private static void DrawFavoriteToggle(ServerInfo currentEntry)
+        {
+            var isFavorite = IsFavorite(currentEntry);
+
+            //Paint the star on its own so the server's custom/rainbow color doesn't hide whether it's a favorite or not
+            var previousContentColor = GUI.contentColor;
+            GUI.contentColor = isFavorite ? FavoriteStarColor : Color.gray;
+
+            GUILayout.BeginHorizontal(GUILayout.MinWidth(HeaderGridSize[1]), GUILayout.MaxWidth(HeaderGridSize[1]));
+            if (GUILayout.Button(isFavorite ? "★" : "☆", _kspLabelStyle, GUILayout.MinWidth(HeaderGridSize[1])))
+            {
+                ToggleFavorite(currentEntry);
+            }
+            GUILayout.EndHorizontal();
+
+            GUI.contentColor = previousContentColor;
         }
 
         #endregion
