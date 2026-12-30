@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.3.2" />
+    <PackageReference Include="MSTest.TestAdapter" Version="2.2.10" />
+    <PackageReference Include="MSTest.TestFramework" Version="2.2.10" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <Compile Include="..\LmpClient\VesselUtilities\DockingPortUtil.cs" Link="DockingPortUtil.cs" />
+    <Compile Include="..\LmpClient\Systems\VesselUndockSys\VesselUndock.cs" Link="VesselUndock.cs" />
+    <Compile Include="..\LmpClient\Harmony\Part_Undock.cs" Link="Part_Undock.cs" />
+  </ItemGroup>
+</Project>

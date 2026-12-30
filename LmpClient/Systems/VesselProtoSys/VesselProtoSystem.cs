@@ -80,6 +80,7 @@ namespace LmpClient.Systems.VesselProtoSys
 
         protected override void OnDisabled()
         {
+            FlushQueuedVesselMessages("LMP disconnect/system shutdown");
             base.OnDisabled();
 
             GameEvents.onFlightReady.Remove(VesselProtoEvents.FlightReady);
@@ -364,16 +365,43 @@ namespace LmpClient.Systems.VesselProtoSys
         /// </summary>
         public void DelayedSendVesselMessage(Guid vesselId, float delayInSec, bool forceReload = false, string reason = null)
         {
-            if (QueuedVesselsToSend.Contains(vesselId)) return;
+            lock (QueuedVesselsToSend)
+            {
+                if (QueuedVesselsToSend.Contains(vesselId)) return;
+                QueuedVesselsToSend.Add(vesselId);
+            }
 
-            QueuedVesselsToSend.Add(vesselId);
             CoroutineUtil.StartDelayedRoutine("QueueVesselMessageAsPartsChanged", () =>
             {
-                QueuedVesselsToSend.Remove(vesselId);
+                lock (QueuedVesselsToSend)
+                    QueuedVesselsToSend.Remove(vesselId);
 
                 LunaLog.Log($"[LMP]: Sending delayed proto vessel {vesselId}");
                 MessageSender.SendVesselMessage(FlightGlobals.FindVessel(vesselId), forceReload, reason);
             }, delayInSec);
+        }
+
+        /// <summary>
+        /// Flush delayed vessel snapshots before a scene change removes the flight-world vessels.
+        /// </summary>
+        public void FlushQueuedVesselMessages(string reason)
+        {
+            List<Guid> vesselIds;
+            lock (QueuedVesselsToSend)
+            {
+                vesselIds = new List<Guid>(QueuedVesselsToSend);
+                QueuedVesselsToSend.Clear();
+            }
+
+            foreach (var vesselId in vesselIds)
+            {
+                if (FlightGlobals.ActiveVessel != null && FlightGlobals.ActiveVessel.id == vesselId) continue;
+                var vessel = FlightGlobals.FindVessel(vesselId);
+                if (vessel == null) continue;
+
+                LunaLog.Log($"[LMP]: Sending queued proto vessel {vesselId} before scene change");
+                MessageSender.SendVesselMessage(vessel, reason: reason);
+            }
         }
 
         /// <summary>

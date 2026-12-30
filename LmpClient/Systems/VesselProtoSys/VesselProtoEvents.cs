@@ -1,4 +1,5 @@
 ﻿using LmpClient.Base;
+using LmpClient.Harmony;
 using LmpClient.Systems.Lock;
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.ShareScienceSubject;
@@ -62,8 +63,9 @@ namespace LmpClient.Systems.VesselProtoSys
         {
             if (HighLogic.LoadedSceneIsFlight && requestedScene != GameScenes.FLIGHT && !VesselCommon.IsSpectating)
             {
-                //When quitting flight send the vessel one last time
+                //When quitting flight send the active vessel and flush snapshots already queued for split vessels.
                 VesselProtoSystem.Singleton.MessageSender.SendVesselMessage(FlightGlobals.ActiveVessel, reason: "Leaving flight scene");
+                VesselProtoSystem.Singleton.FlushQueuedVesselMessages("Leaving flight scene (queued snapshot)");
             }
         }
 
@@ -127,7 +129,7 @@ namespace LmpClient.Systems.VesselProtoSys
 
             if (!LockSystem.LockQuery.UpdateLockBelongsToPlayer(originalVessel.id, SettingsSystem.CurrentSettings.PlayerName)) return;
 
-            System.MessageSender.SendVesselMessage(part.vessel, reason: "Part undocked (new vessel)");
+            System.DelayedSendVesselMessage(part.vessel.id, 0.5f, reason: "Part undocked (new vessel)");
 
             //As this method can be called several times in a short period (when staging) we delay the sending of the final vessel
             System.DelayedSendVesselMessage(originalVessel.id, 0.5f, reason: "Part undocked");
@@ -143,7 +145,10 @@ namespace LmpClient.Systems.VesselProtoSys
 
             if (!LockSystem.LockQuery.UpdateLockBelongsToPlayer(originalVessel.id, SettingsSystem.CurrentSettings.PlayerName)) return;
 
-            System.MessageSender.SendVesselMessage(part.vessel, reason: "Part decoupled (new vessel)");
+            if (AttachmentDecoupleScope.IsActive)
+                System.DelayedSendVesselMessage(part.vessel.id, 0.5f, reason: "Part decoupled (new vessel)");
+            else
+                System.MessageSender.SendVesselMessage(part.vessel, reason: "Part decoupled (new vessel)");
 
             //As this method can be called several times in a short period (when staging) we delay the sending of the final vessel
             System.DelayedSendVesselMessage(originalVessel.id, 0.5f, reason: "Part decoupled");

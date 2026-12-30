@@ -19,6 +19,11 @@ namespace LmpClient.Systems.VesselUndockSys
         public void SendVesselUndock(Vessel vessel, uint partFlightId, DockedVesselInfo dockedInfo, Guid newVesselId)
         {
             if (vessel == null) return;
+            if (dockedInfo == null)
+            {
+                LunaLog.LogWarning($"[LMP]: Skipping undock replay for vessel {vessel.id}, part {partFlightId}: docking metadata is missing; relying on vessel snapshots");
+                return;
+            }
 
             var msgData = NetworkMain.CliMsgFactory.CreateNewMessageData<VesselUndockMsgData>();
             msgData.GameTime = TimeSyncSystem.UniversalTime;
