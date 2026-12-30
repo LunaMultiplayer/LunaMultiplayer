@@ -45,7 +45,12 @@ namespace Server.System.Scenario
                         if (!ScenarioStoreSystem.CurrentScenarios.TryGetValue("ContractSystem", out var scenario)) return;
 
                         var contractsNode = scenario.GetNode(ContractsParentNodeName)?.Value;
-                        if (contractsNode == null) return;
+                        if (contractsNode == null)
+                        {
+                            scenario.AddNode(new ConfigNode(ContractsParentNodeName, scenario));
+                            contractsNode = scenario.GetNode(ContractsParentNodeName)?.Value;
+                            if (contractsNode == null) return;
+                        }
 
                         // Get CONTRACTS_FINISHED, creating it if the scenario pre-dates the node.
                         var finishedNodeEntry = scenario.GetNode(FinishedContractNodeName);
@@ -59,9 +64,6 @@ namespace Server.System.Scenario
                         {
                             finishedNode = finishedNodeEntry.Value;
                         }
-
-                        var existingActive   = contractsNode.GetNodes(ActiveContractNodeName).Select(c => c.Value).ToArray();
-                        var existingFinished = finishedNode.GetNodes(ActiveContractNodeName).Select(c => c.Value).ToArray();
 
                         var byGuid = IndexExistingContractsByGuid(contractsNode, out var unidentified);
                         var nonContractChildren = CollectNonContractChildren(contractsNode);
