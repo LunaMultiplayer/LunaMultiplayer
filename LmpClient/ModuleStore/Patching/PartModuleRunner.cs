@@ -22,27 +22,30 @@ namespace LmpClient.ModuleStore.Patching
         {
             if (_awakeTask != null) return;
 
-            _awakeTask = Task.Run(() =>
+            // Patch on the calling (Unity main) thread, one module at a time. Applying the Harmony detours from
+            // thread-pool workers while the main thread JIT-compiles crashes Mono at startup on macOS on Apple
+            // silicon, where KSP (x86_64) runs under Rosetta 2 and rewritten code has to be re-translated.
+            // It takes about a second for ~150 part modules.
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var partModules = AppDomain.CurrentDomain.GetAssemblies().SelectMany(a => a.GetTypes()
+                .Where(myType => myType.IsClass && myType.IsSubclassOf(typeof(PartModule))))
+                .ToArray();
+
+            foreach (var partModule in partModules)
             {
-                var partModules = AppDomain.CurrentDomain.GetAssemblies().SelectMany(a => a.GetTypes()
-                    .Where(myType => myType.IsClass && myType.IsSubclassOf(typeof(PartModule))))
-                    .ToArray();
-
-                Parallel.ForEach(partModules, partModule =>
+                try
                 {
-                    try
-                    {
-                        PartModulePatcher.PatchFieldsAndMethods(partModule);
-                        IncreasePercentage(1d / partModules.Length);
-                    }
-                    catch (Exception ex)
-                    {
-                        LunaLog.LogError($"Exception patching module {partModule.Name} from assembly {partModule.Assembly.GetName().Name}: {ex.Message}");
-                    }
-                });
-            });
+                    PartModulePatcher.PatchFieldsAndMethods(partModule);
+                    IncreasePercentage(1d / partModules.Length);
+                }
+                catch (Exception ex)
+                {
+                    LunaLog.LogError($"Exception patching module {partModule.Name} from assembly {partModule.Assembly.GetName().Name}: {ex.Message}");
+                }
+            }
 
-            _awakeTask.ConfigureAwait(false);
+            _awakeTask = Task.FromResult(true);
+            LunaLog.Log($"[LMP]: Patched {partModules.Length} part modules in {watch.ElapsedMilliseconds} ms");
         }
 
         /// <summary>
