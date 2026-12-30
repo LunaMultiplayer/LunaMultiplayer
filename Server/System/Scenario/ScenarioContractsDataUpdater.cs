@@ -27,7 +27,7 @@ namespace Server.System.Scenario
         /// Storing finished contracts as CONTRACT here causes them to load as Active
         /// and never appear in the Mission Control "Archived" tab.
         /// </summary>
-        private const string FinishedContractNodeName = "CONTRACT_FINISHED";
+        private const string FinishedContractNodeName = "CONTRACTS_FINISHED";
 
         /// <summary>
         /// Applies incoming contract updates by state-normalizing each node and upserting by guid.
