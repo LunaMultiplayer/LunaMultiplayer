@@ -281,8 +281,8 @@ namespace LmpClient.Systems.Scenario
             {
                 if (scenarioEntry == null || scenarioEntry.ScenarioNode == null)
                 {
-                    LunaLog.LogError($"[LMP]: Skipping scenario entry '{moduleName}' because its data is missing.");
-                    WriteNullScenarioDebugLog(null);
+                    LunaLog.LogError($"[LMP]: Skipping scenario entry '{moduleName}' because its data is missing. See NullScenario.log in your KSP install folder.");
+                    WriteNullScenarioDebugLog(scenarioEntry);
                     return;
                 }
 
@@ -299,14 +299,6 @@ namespace LmpClient.Systems.Scenario
                 }
 
                 LunaLog.Log($"[LMP]: Processing {moduleName} scenario data");
-
-                if (scenarioEntry.ScenarioNode == null)
-                {
-                    LunaLog.LogError(
-                        $"[LMP]: Skipping scenario '{scenarioEntry.ScenarioModule}' with null ConfigNode. See NullScenario.log in your KSP install folder.");
-                    WriteNullScenarioDebugLog(scenarioEntry);
-                    return;
-                }
 
                 if (scenarioEntry.ScenarioModule == "ContractPreLoader")
                 {
