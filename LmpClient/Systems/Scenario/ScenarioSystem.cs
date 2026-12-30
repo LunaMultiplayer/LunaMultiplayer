@@ -298,19 +298,6 @@ namespace LmpClient.Systems.Scenario
                     return;
                 }
 
-                // Strip any shared contracts that reference parts not installed on this
-                // client BEFORE handing the node to ProtoScenarioModule. KSP's stock
-                // scenario loader will otherwise pass each contract through
-                // ContractConfigurator's PartValidation parameter loader during scene
-                // transition, which throws ArgumentException and surfaces the in-game
-                // exception popup. Safe because ContractSystem is in
-                // IgnoredScenarios.IgnoreSend (clients never echo it back to the server)
-                // and live contract changes flow through ShareContractsSystem instead.
-                if (moduleName == ContractsScenarioSanitizer.ScenarioModuleName)
-                {
-                    ContractsScenarioSanitizer.StripContractsReferencingUnknownParts(scenarioEntry.ScenarioNode);
-                }
-
                 LunaLog.Log($"[LMP]: Processing {moduleName} scenario data");
 
                 if (scenarioEntry.ScenarioNode == null)

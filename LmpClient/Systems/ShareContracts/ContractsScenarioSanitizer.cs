@@ -35,6 +35,8 @@ namespace LmpClient.Systems.ShareContracts
         /// Removes any contract child whose parameters reference a part this client's
         /// <see cref="PartLoader"/> does not know about. Idempotent and a no-op when
         /// the node has no <c>CONTRACTS</c> parent.
+        /// 
+        /// NOTE: This method is kept only for plugins that still use this method. (though I doubt any exist) Use <see cref="ScenarioSystem.StripContractsWithMissingParts"/> instead.
         /// </summary>
         public static void StripContractsReferencingUnknownParts(ConfigNode contractSystemScenario)
         {
