@@ -45,6 +45,7 @@ namespace LmpClient.Extensions
                 if (ModSystem.Singleton.ModControl && !ModSystem.Singleton.AllowedParts.Contains(pps.partName))
                 {
                     (bannedParts ?? (bannedParts = new HashSet<string>())).Add(pps.partName);
+                    sawHardFailure = true;
                 }
 
                 var nonWhitelistedResources = pps.resources.Select(r => r.resourceName)
