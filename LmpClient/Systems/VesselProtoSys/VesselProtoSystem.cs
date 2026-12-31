@@ -104,8 +104,6 @@ namespace LmpClient.Systems.VesselProtoSys
             LastBroadcastDriftPartCount.Clear();
             LocalTopologyTracker.ClearAll();
             ManeuverSignatures.Clear();
-            LastBroadcastDriftPartCount.Clear();
-            LocalTopologyTracker.ClearAll();
         }
 
         #endregion
