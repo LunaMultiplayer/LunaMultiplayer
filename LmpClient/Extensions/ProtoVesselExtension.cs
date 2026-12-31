@@ -31,7 +31,6 @@ namespace LmpClient.Extensions
         /// is the line you want when chasing repeated <c>Vessel.UpdateCaches()</c> /
         /// <c>CommNetVessel.UpdateComm()</c> NullReferenceExceptions on a peer's vessel: it tells you
         /// which mod set the originating client expected without spamming one log line per part.
-        /// Behavior is unchanged: still returns true on the first hard-failure category encountered.
         /// </summary>
         public static bool HasInvalidParts(this ProtoVessel pv, bool verboseErrors)
         {
