@@ -76,10 +76,6 @@ namespace Server
 
         private static async Task RunServerAsync(CancellationToken cancellationToken)
         {
-            //Verify the .NET runtime before anything else so we can give users a clear,
-            //actionable message instead of failing later with a confusing error.
-            DotNetRuntimeChecker.EnsureCorrectRuntimeOrExit();
-
             try
             {
                 // Force culture to en-US to avoid 'System.Net.Sockets.resources' assembly load error.
