@@ -36,7 +36,7 @@ namespace LmpClient.Systems.ShareContracts
         /// <see cref="PartLoader"/> does not know about. Idempotent and a no-op when
         /// the node has no <c>CONTRACTS</c> parent.
         /// 
-        /// NOTE: This method is kept only for plugins that still use this method. (though I doubt any exist) Use <see cref="ScenarioSystem.StripContractsWithMissingParts"/> instead.
+        /// NOTE: LMP no longer calls this method. It's kept only for plugins which still depend on it.
         /// </summary>
         public static void StripContractsReferencingUnknownParts(ConfigNode contractSystemScenario)
         {
