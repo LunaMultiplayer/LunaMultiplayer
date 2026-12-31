@@ -27,7 +27,7 @@ namespace Server.System.Scenario
         /// Storing finished contracts as CONTRACT here causes them to load as Active
         /// and never appear in the Mission Control "Archived" tab.
         /// </summary>
-        private const string FinishedContractNodeName = "CONTRACTS_FINISHED";
+        private const string FinishedContractNodeName = "CONTRACT_FINISHED";
 
         /// <summary>
         /// Applies incoming contract updates by state-normalizing each node and upserting by guid.
@@ -50,19 +50,6 @@ namespace Server.System.Scenario
                             scenario.AddNode(new ConfigNode(ContractsParentNodeName, scenario));
                             contractsNode = scenario.GetNode(ContractsParentNodeName)?.Value;
                             if (contractsNode == null) return;
-                        }
-
-                        // Get CONTRACTS_FINISHED, creating it if the scenario pre-dates the node.
-                        var finishedNodeEntry = scenario.GetNode(FinishedContractNodeName);
-                        ConfigNode finishedNode;
-                        if (finishedNodeEntry == null)
-                        {
-                            finishedNode = new ConfigNode("") { Name = FinishedContractNodeName };
-                            scenario.AddNode(finishedNode);
-                        }
-                        else
-                        {
-                            finishedNode = finishedNodeEntry.Value;
                         }
 
                         var byGuid = IndexExistingContractsByGuid(contractsNode, out var unidentified);
