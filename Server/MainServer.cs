@@ -68,21 +68,14 @@ namespace Server
             rootCommand.SetAction((parseResult, cancellationToken) =>
             {
                 ServerContext.SetDataDirectory(parseResult.GetValue(dataDirectoryOption).FullName);
-                return RunServerAsync(cancellationToken, args);
+                return RunServerAsync(cancellationToken);
             });
 
             return rootCommand.Parse(args).InvokeAsync(new InvocationConfiguration {ProcessTerminationTimeout = null}, CancellationTokenSrc.Token);
         }
 
-        private static async Task RunServerAsync(CancellationToken cancellationToken, string[] args)
+        private static async Task RunServerAsync(CancellationToken cancellationToken)
         {
-            // Memory diagnostics are an opt-in operator tool. Gating them on a CLI flag
-            // (rather than just the IntervalSettings entry) keeps the production log clean
-            // by default and means turning diagnostics on for a hosted server is a single
-            // launcher edit, not an XML edit followed by a restart.
-            // Note: We're going to true it for now and return to HasFlag another time.
-            var memoryDiagnosticsEnabled = HasFlag(args, "--memorydiag");
-
             //Verify the .NET runtime before anything else so we can give users a clear,
             //actionable message instead of failing later with a confusing error.
             DotNetRuntimeChecker.EnsureCorrectRuntimeOrExit();
