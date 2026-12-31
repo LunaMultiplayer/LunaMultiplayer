@@ -25,9 +25,9 @@ namespace LmpClient.Extensions
         }
 
         /// <summary>
-        /// Checks if the protovessel has resources, parts that you don't have or that they are banned.
-        /// Also collects diagnostic information about EVERY problem on the vessel (banned parts, banned
-        /// resources, missing parts, missing resources) and logs it as a single line per category — this
+        /// Checks if the protovessel has resources or parts that you don't have or that they are banned.
+        /// Also collects diagnostic information about EVERY problem on the vessel (banned parts,
+        /// missing parts, missing resources) and logs it as a single line per category — this
         /// is the line you want when chasing repeated <c>Vessel.UpdateCaches()</c> /
         /// <c>CommNetVessel.UpdateComm()</c> NullReferenceExceptions on a peer's vessel: it tells you
         /// which mod set the originating client expected without spamming one log line per part.
@@ -37,7 +37,6 @@ namespace LmpClient.Extensions
         {
             HashSet<string> bannedParts = null;
             HashSet<string> missingParts = null;
-            HashSet<string> bannedResources = null;
             HashSet<string> missingResources = null;
             var sawHardFailure = false;
 
@@ -45,14 +44,7 @@ namespace LmpClient.Extensions
             {
                 if (ModSystem.Singleton.ModControl && !ModSystem.Singleton.AllowedParts.Contains(pps.partName))
                 {
-                    if (verboseErrors)
-                    {
-                        var msg = $"Protovessel {pv.vesselID} ({pv.vesselName}) contains the BANNED PART '{pps.partName}'. Skipping load.";
-                        LunaLog.LogWarning(msg);
-                        ChatSystem.Singleton.PmMessageServer(msg);
-                    }
-
-                    return true;
+                    (bannedParts ?? (bannedParts = new HashSet<string>())).Add(pps.partName);
                 }
 
                 var nonWhitelistedResources = pps.resources.Select(r => r.resourceName)
@@ -85,12 +77,6 @@ namespace LmpClient.Extensions
                 if (bannedParts != null)
                 {
                     var msg = $"Protovessel {pv.vesselID} ({pv.vesselName}) contains BANNED PART(S) [{string.Join(", ", bannedParts)}]. Skipping load.";
-                    LunaLog.LogWarning(msg);
-                    ChatSystem.Singleton.PmMessageServer(msg);
-                }
-                if (bannedResources != null)
-                {
-                    var msg = $"Protovessel {pv.vesselID} ({pv.vesselName}) contains BANNED RESOURCE(S) [{string.Join(", ", bannedResources)}]. Skipping load.";
                     LunaLog.LogWarning(msg);
                     ChatSystem.Singleton.PmMessageServer(msg);
                 }
