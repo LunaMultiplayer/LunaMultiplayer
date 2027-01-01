@@ -44,38 +44,7 @@ namespace Server.System.Scenario
                     {
                         if (!ScenarioStoreSystem.CurrentScenarios.TryGetValue("ContractSystem", out var scenario)) return;
 
-                        var contractsNode = scenario.GetNode(ContractsParentNodeName)?.Value;
-                        if (contractsNode == null)
-                        {
-                            scenario.AddNode(new ConfigNode(ContractsParentNodeName, scenario));
-                            contractsNode = scenario.GetNode(ContractsParentNodeName)?.Value;
-                            if (contractsNode == null) return;
-                        }
-
-                        var byGuid = IndexExistingContractsByGuid(contractsNode, out var unidentified);
-                        var nonContractChildren = CollectNonContractChildren(contractsNode);
-                        
-                        foreach (var contractInfo in contractsMsg.Contracts)
-                        {
-                            var incomingNode = ParseClientConfigNode(contractInfo.Data, contractInfo.NumBytes, ActiveContractNodeName);
-                            var stateValue = incomingNode.GetValue("state")?.Value;
-                            incomingNode.Name = IsFinishedContractState(stateValue) ? FinishedContractNodeName : ActiveContractNodeName;
-
-                            var guid = incomingNode.GetValue("guid")?.Value;
-                            if (string.IsNullOrEmpty(guid))
-                            {
-                                unidentified.Add(incomingNode);
-                                continue;
-                            }
-                            
-                            byGuid[guid] = incomingNode;
-                        }
-                        
-                        var survivors = new List<ConfigNode>(byGuid.Count + unidentified.Count);
-                        survivors.AddRange(byGuid.Values);
-                        survivors.AddRange(unidentified);
-                        
-                        RebuildContractsParent(contractsNode, nonContractChildren, survivors);
+                        ApplyContractUpdates(scenario, contractsMsg.Contracts);
                     }
 
                 }
@@ -84,6 +53,46 @@ namespace Server.System.Scenario
                     LunaLog.Error($"Error updating contract scenario data: {e}");
                 }
             }));
+        }
+
+        /// <summary>
+        /// Merges contract updates into the given ContractSystem scenario. Synchronous and free of
+        /// locking so it can be unit tested; callers must hold the "ContractSystem" semaphore.
+        /// </summary>
+        internal static void ApplyContractUpdates(ConfigNode scenario, IEnumerable<ContractInfo> contracts)
+        {
+            var contractsNode = scenario.GetNode(ContractsParentNodeName)?.Value;
+            if (contractsNode == null)
+            {
+                scenario.AddNode(new ConfigNode(ContractsParentNodeName, scenario));
+                contractsNode = scenario.GetNode(ContractsParentNodeName)?.Value;
+                if (contractsNode == null) return;
+            }
+
+            var byGuid = IndexExistingContractsByGuid(contractsNode, out var unidentified);
+            var nonContractChildren = CollectNonContractChildren(contractsNode);
+
+            foreach (var contractInfo in contracts)
+            {
+                var incomingNode = ParseClientConfigNode(contractInfo.Data, contractInfo.NumBytes, ActiveContractNodeName);
+                var stateValue = incomingNode.GetValue("state")?.Value;
+                incomingNode.Name = IsFinishedContractState(stateValue) ? FinishedContractNodeName : ActiveContractNodeName;
+
+                var guid = incomingNode.GetValue("guid")?.Value;
+                if (string.IsNullOrEmpty(guid))
+                {
+                    unidentified.Add(incomingNode);
+                    continue;
+                }
+
+                byGuid[guid] = incomingNode;
+            }
+
+            var survivors = new List<ConfigNode>(byGuid.Count + unidentified.Count);
+            survivors.AddRange(byGuid.Values);
+            survivors.AddRange(unidentified);
+
+            RebuildContractsParent(contractsNode, nonContractChildren, survivors);
         }
 
         private static void ObserveBackgroundTask(Task task)
