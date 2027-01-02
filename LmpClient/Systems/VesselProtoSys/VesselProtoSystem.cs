@@ -201,19 +201,7 @@ namespace LmpClient.Systems.VesselProtoSys
         }
 
         /// <summary>
-        /// Returns true for scenes where peer vessels exist in FlightGlobals strictly as
-        /// data carriers (unloaded / packed) and the player cannot see or interact with
-        /// them in-world. In those scenes a wire-side structural update can be applied
-        /// with a cheap proto-swap (<see cref="VesselLoader.UpdateProtoInPlace"/>) instead
-        /// of the full destructive <see cref="VesselLoader.LoadVessel"/> path; the latter
-        /// would still create a brand-new <see cref="Vessel"/> <see cref="UnityEngine.GameObject"/>,
-        /// run every <c>VesselModule.Awake</c>, and pay stock KSP's per-part persistentId
-        /// collision walk for no visible benefit while the player is in the VAB / SPH or
-        /// the Space Center scene.
-        /// In FLIGHT (the in-world vessel may be loaded and rendered) and TRACKSTATION
-        /// (the UI binds against the live <see cref="Vessel"/>'s vesselModules / crew
-        /// portraits) we keep the destructive path so the player-visible state stays in
-        /// lockstep with the wire.
+        /// Scenes where proto-swap is cheaper and safe; FLIGHT/TRACKSTATION keep full reloads.
         /// </summary>
         private static bool IsProtoSwapEligibleScene(GameScenes scene)
             => scene == GameScenes.SPACECENTER || scene == GameScenes.EDITOR;
