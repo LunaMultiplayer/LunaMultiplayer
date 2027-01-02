@@ -82,9 +82,9 @@ namespace Server.Server
                     //Force send of packets
                     LidgrenServer.Server.FlushSendQueue();
                 }
-                catch (Exception)
+                catch (Exception e)
                 {
-                    // ignored
+                    LunaLog.Debug($"Error while registering with master server at {masterServer}: {e}");
                 }
                 finally
                 {
