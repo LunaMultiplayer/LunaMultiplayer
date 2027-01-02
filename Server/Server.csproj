@@ -25,6 +25,9 @@
         - System.GC.RetainVM=false       => hand decommitted segments back to the OS.
         - System.GC.ConserveMemory=9     => maximum aggressiveness (range 0-9) when
                                             deciding to shrink the heap after a collection.
+
+        NOTE: Keep ConserveMemory numeric. The .NET 10 GC reads it as an integer (0-9), so the
+        warning VS Code shows for this value can be ignored.
     -->
     <RuntimeHostConfigurationOption Include="System.GC.RetainVM" Value="false" />
     <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="9" />

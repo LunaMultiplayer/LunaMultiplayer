@@ -282,6 +282,7 @@ namespace LmpClient.Systems.VesselProtoSys
                         VesselsUnableToLoad.Add(vesselId);
                         continue;
                     }
+                    
                     if (protoVessel.HasInvalidParts(verboseErrors))
                     {
                         VesselSyncDiagnostics.LogDiscarded(vesselId, SafeName(protoVessel),

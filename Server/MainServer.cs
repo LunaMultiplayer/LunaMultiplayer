@@ -83,8 +83,7 @@ namespace Server
                 Thread.CurrentThread.CurrentCulture = ci;
                 Thread.CurrentThread.CurrentUICulture = ci;
 
-                if (OperatingSystem.IsWindows())
-                    Console.Title = $"LMP {LmpVersioning.CurrentVersion}";
+                Console.Title = $"LMP {LmpVersioning.CurrentVersion}";
 
                 Console.OutputEncoding = Encoding.UTF8;
 
@@ -204,13 +203,11 @@ namespace Server
                 ModFileSystem.LoadModFile();
             }
 
-            if (OperatingSystem.IsWindows())
-            {
-                Console.Title += $" ({GeneralSettings.SettingsStore.ServerName})";
+            var title = $"LMP {LmpVersioning.CurrentVersion} ({GeneralSettings.SettingsStore.ServerName})";
 #if DEBUG
-                Console.Title += " DEBUG";
+            title += " DEBUG";
 #endif
-            }
+            Console.Title = title;
         }
 
         /// <summary>
